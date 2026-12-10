@@ -25,9 +25,12 @@ knitr::opts_chunk$set(
 changes across a tissue section rather than varying randomly between
 locations. For each gene it fits a generalized additive model (GAM) with a
 smooth spatial surface `s(x, y)`, a size-factor offset, and a Tweedie family
-whose variance structure is learned from that gene's own data. The method is
-designed for spatial transcriptomics, from spot-based platforms such as Visium
-to single-cell-resolution platforms.
+whose variance structure is learned from that gene's own data. The method was
+developed for spatial transcriptomics, from spot-based platforms such as Visium
+to single-cell-resolution platforms. Because the Tweedie family covers both
+counts with many zeros and continuous non-negative measurements, the same
+model also applies to features from other spatial omics assays, such as
+proteins, chromatin accessibility peaks, or metabolites.
 
 The package uses Bioconductor containers as the primary interface. Data are
 supplied as a `SpatialExperiment`, so counts, spatial coordinates, and
@@ -189,13 +192,11 @@ and its constructors in more detail.
 `filter_features()` removes features with limited information before model
 fitting. Its thresholds (minimum total signal, percent and number of locations
 where the feature is detected, mean, and variance) make no assumption about the
-assay. This filtering step on its own also works for proteins, peaks, or
-metabolites, although the spatial model that follows is designed for spatial
-transcriptomics. For intensity data, `detection_threshold` sets the value above
-which a feature counts as detected. Named features such as negative-control
-probes can be removed with `exclude` or `exclude_pattern`, and, for
-transcriptomics only, `exclude_mito` and `exclude_ribo` remove mitochondrial
-and ribosomal genes.
+assay, so the same call works for genes, proteins, peaks, or metabolites. For
+intensity data, `detection_threshold` sets the value above which a feature
+counts as detected. Named features such as negative-control probes can be
+removed with `exclude` or `exclude_pattern`, and, for transcriptomics only,
+`exclude_mito` and `exclude_ribo` remove mitochondrial and ribosomal genes.
 
 Two further steps are specific to TweedSpot. First, by default
 (`model_aware = TRUE`) a feature must be detected in at least as many
