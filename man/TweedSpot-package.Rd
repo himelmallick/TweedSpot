@@ -7,14 +7,33 @@
 \title{TweedSpot: Self-Adaptive Spatial Tweedie Models for Spatially Variable Gene
 Detection}
 \description{
-TweedSpot provides spatially variable gene detection for spatial omics data
-using Tweedie generalized additive models with spatial smoothing.
+TweedSpot detects spatially variable genes, and more generally spatially
+variable features, in spatial omics data. Each feature is fitted with a
+generalized additive model with a smooth spatial surface, a size-factor
+offset, and a Tweedie family whose variance power is learned from that
+feature's own data. Data are supplied and returned as a
+\link[SpatialExperiment:SpatialExperiment]{SpatialExperiment::SpatialExperiment}.
 }
-\details{
-The package currently exposes \code{filter_features()} for preprocessing and
-\code{tweedspot()} for spatially variable gene detection with Tweedie generalized
-additive models.
+\section{Workflow}{
+
+\enumerate{
+\item \code{\link[=filter_features]{filter_features()}} removes features with too little signal to model,
+features the spatial smooth cannot support, and low-quality locations.
+\item \code{\link[=tweedspot]{tweedspot()}} fits one spatial Tweedie GAM per feature and stores the
+test statistic, p-value, adjusted p-value, effective degrees of freedom,
+deviance explained, and Tweedie power in \code{rowData()}. With \code{group}, it
+tests each feature within each cell type or domain.
+\item \code{\link[=get_tweedspot_results]{get_tweedspot_results()}} returns the results as a data frame, and
+\code{\link[=top_spatial_genes]{top_spatial_genes()}} returns the top-ranked features.
+\item \code{\link[=plot_feature]{plot_feature()}} shows the observed signal, fitted surface, and spatial
+effect of one feature; \code{\link[=plot_top_features]{plot_top_features()}} compares the spatial effects
+of the top features.
 }
+
+For a worked example, see the package vignette:
+\code{vignette("TweedSpot", package = "TweedSpot")}.
+}
+
 \seealso{
 Useful links:
 \itemize{
@@ -34,4 +53,3 @@ Authors:
 }
 
 }
-\keyword{internal}

@@ -415,3 +415,50 @@ test_that("automatic point size leaves the random-number stream untouched", {
     tweedspot_auto_point_size(as.matrix(expand.grid(x = 1:50, y = 1:50)), 2, 2)
     expect_identical(.Random.seed, before)
 })
+
+test_that("untested groups are reported and an all-untested fit is an error", {
+    spe <- group_spe()
+    # 20 locations form a group below the default `min_group_size` of 50.
+    spe$cell_type[seq_len(20)] <- "D"
+    fit <- tweedspot(spe,
+        group = "cell_type", smooth_k = 10,
+        BPPARAM = BiocParallel::SerialParam(), verbose = FALSE
+    )
+    res_d <- get_tweedspot_results(fit, group = "D")
+    expect_false(any(res_d$tested))
+    expect_true(all(res_d$reason == "group_too_small"))
+    expect_message(
+        top_d <- top_spatial_genes(fit, group = "D"),
+        "No features were tested in group\\(s\\): D"
+    )
+    expect_identical(nrow(top_d), 0L)
+
+    expect_error(
+        tweedspot(group_spe(),
+            group = "cell_type", min_group_size = 1000, smooth_k = 10,
+            BPPARAM = BiocParallel::SerialParam(), verbose = FALSE
+        ),
+        "No feature could be tested in any group"
+    )
+})
+
+test_that("group plots are saved with the group in the file name", {
+    skip_if_not_installed("ggplot2")
+    skip_if_not_installed("patchwork")
+    fit <- run_groups()
+    dir <- withr::local_tempdir()
+
+    p <- plot_feature(fit, "GRAD_A",
+        group = "A", output_dir = dir, formats = "png"
+    )
+    expect_identical(basename(attr(p, "files")), "GRAD_A_A_tweedspot.png")
+    expect_true(file.exists(attr(p, "files")))
+
+    p_top <- plot_top_features(fit,
+        n_top = 2, group = "A", output_dir = dir, formats = "png"
+    )
+    expect_identical(
+        basename(attr(p_top, "files")), "tweedspot_top_features_A.png"
+    )
+    expect_true(file.exists(attr(p_top, "files")))
+})
