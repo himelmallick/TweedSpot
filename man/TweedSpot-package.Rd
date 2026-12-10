@@ -17,8 +17,8 @@ additive models.
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://github.com/mallick-lab/TweedSpot}
-  \item Report bugs at \url{https://github.com/mallick-lab/TweedSpot/issues}
+  \item \url{https://github.com/himelmallick/TweedSpot}
+  \item Report bugs at \url{https://github.com/himelmallick/TweedSpot/issues}
 }
 
 }
