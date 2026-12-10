@@ -30,7 +30,10 @@ tweedspot_libsize <- function(
 
     if (identical(size_factor_method, "scran")) {
         sf <- tryCatch(
-            scran::computeSumFactors(input, assay.type = assay_name),
+            scran::computeSumFactors(
+                tweedspot_csparse_assay(input, assay_name),
+                assay.type = assay_name
+            ),
             error = function(e) {
                 stop(
                     "SCRAN size factor estimation failed. This often happens ",
@@ -46,6 +49,18 @@ tweedspot_libsize <- function(
         return(tweedspot_repair_size_factors(tweedspot_as_numeric(sf)))
     }
     tweedspot_library_size(Y)
+}
+
+# scran coerces triplet-format sparse assays (dgTMatrix, as in some example
+# datasets) with a deprecated Matrix coercion. Passing the same values in
+# compressed-column storage gives identical size factors without the warning.
+tweedspot_csparse_assay <- function(input, assay_name) {
+    x <- SummarizedExperiment::assay(input, assay_name, withDimnames = FALSE)
+    if (methods::is(x, "TsparseMatrix")) {
+        SummarizedExperiment::assay(input, assay_name, withDimnames = FALSE) <-
+            methods::as(x, "CsparseMatrix")
+    }
+    input
 }
 
 # SpaNorm (Salim et al., Genome Biology 2025) fits, for every gene g and spot i,

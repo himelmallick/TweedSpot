@@ -211,3 +211,43 @@ test_that("integer group labels can be selected as numbers", {
     expect_identical(unique(get_tweedspot_results(res, group = 1)$group), "1")
     expect_identical(nrow(top_spatial_genes(res, n = 1, group = 2L)), 1L)
 })
+
+test_that("scran size factors from triplet sparse counts give no deprecation", {
+    skip_if_not_installed("Matrix")
+    # Matrix warns (rather than errors) on deprecated coercions at level 1.
+    withr::local_options(Matrix.warnDeprecatedCoerce = 1L)
+    set.seed(1)
+    dense <- matrix(stats::rpois(100 * 300, 10),
+        nrow = 100,
+        dimnames = list(paste0("g", seq_len(100)), paste0("s", seq_len(300)))
+    )
+    make_spe <- function(counts) {
+        SpatialExperiment::SpatialExperiment(
+            assays = list(counts = counts),
+            spatialCoords = cbind(
+                x = rep(seq_len(15), times = 20),
+                y = rep(seq_len(20), each = 15)
+            )
+        )
+    }
+    # Example datasets such as STexampleData::Visium_humanDLPFC() store counts
+    # in this triplet format.
+    triplet <- methods::as(methods::as(dense, "CsparseMatrix"), "TsparseMatrix")
+    spe_t <- make_spe(triplet)
+    expect_s4_class(
+        SummarizedExperiment::assay(spe_t, "counts"), "TsparseMatrix"
+    )
+
+    expect_no_warning(
+        sf_t <- TweedSpot:::tweedspot_libsize(spe_t,
+            SummarizedExperiment::assay(spe_t, "counts"),
+            size_factor_method = "scran"
+        )
+    )
+    # Same size factors as from compressed-column storage.
+    sf_c <- TweedSpot:::tweedspot_libsize(
+        make_spe(methods::as(dense, "CsparseMatrix")), dense,
+        size_factor_method = "scran"
+    )
+    expect_equal(sf_t, sf_c)
+})

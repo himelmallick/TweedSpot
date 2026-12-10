@@ -44,19 +44,13 @@ into them, so it fits into standard Bioconductor workflows.
 
 ## Installation
 
-From Bioconductor (once released):
+From Bioconductor:
 
 ```r
-if (!requireNamespace("BiocManager", quietly = TRUE))
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
     install.packages("BiocManager")
+}
 BiocManager::install("TweedSpot")
-```
-
-Development version from GitHub:
-
-```r
-BiocManager::install("himelmallick/TweedSpot", dependencies = TRUE)
-# or: remotes::install_github("himelmallick/TweedSpot", dependencies = TRUE)
 ```
 
 TweedSpot requires R (>= 4.6.0). Optional packages, needed only for the
