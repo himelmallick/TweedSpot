@@ -157,6 +157,114 @@ filter_features <- function(input,
                             report = FALSE) {
     stopifnot(methods::is(input, "SpatialExperiment"))
     action <- match.arg(action)
+    labels <- tweedspot_filter_check_args(
+        input = input, group = group, min_total = min_total,
+        min_pct_locations = min_pct_locations, min_locations = min_locations,
+        min_mean = min_mean, min_var = min_var,
+        detection_threshold = detection_threshold,
+        min_total_per_location = min_total_per_location,
+        min_features_per_location = min_features_per_location,
+        outlier_nmads = outlier_nmads,
+        max_excluded_fraction = max_excluded_fraction, smooth_k = smooth_k,
+        min_group_size = min_group_size, model_aware = model_aware,
+        two_part = two_part, exclude_mito = exclude_mito,
+        exclude_ribo = exclude_ribo,
+        drop_empty_locations = drop_empty_locations, report = report
+    )
+    Y <- tweedspot_get_assay(input, assay_name)
+    if (min(Y) < 0) {
+        stop(
+            "`filter_features()` expects a non-negative assay; `", assay_name,
+            "` contains negative values."
+        )
+    }
+    mask <- tweedspot_location_mask(input, location_mask)
+
+    # 1. Named exclusions.
+    named <- tweedspot_filter_named(
+        input, exclude, exclude_pattern, feature_name_col, exclude_mito,
+        exclude_ribo, feature_type_col
+    )
+
+    # 2. Location QC on the features that are not excluded by name.
+    location_fails <- tweedspot_filter_location_qc(
+        Y = Y,
+        named_out = named$excluded | named$mito_ribo,
+        mask = mask,
+        detection_threshold = detection_threshold,
+        min_total_per_location = min_total_per_location,
+        min_features_per_location = min_features_per_location,
+        outlier_nmads = outlier_nmads,
+        max_excluded_fraction = max_excluded_fraction
+    )
+    keep_location <- !Reduce(`|`, location_fails)
+
+    # 3. Feature thresholds on the locations that pass QC.
+    feature_qc <- tweedspot_filter_feature_qc(
+        input = input, Y = Y, keep_location = keep_location, labels = labels,
+        model_aware = model_aware, smooth_k = smooth_k,
+        min_group_size = min_group_size, min_total = min_total,
+        min_pct_locations = min_pct_locations, min_locations = min_locations,
+        min_mean = min_mean, min_var = min_var,
+        detection_threshold = detection_threshold
+    )
+    feature_fails <- feature_qc$fails
+    feature_fails$excluded <- named$excluded
+    feature_fails$mito_ribo <- named$mito_ribo
+    keep_feature <- !Reduce(`|`, feature_fails)
+
+    # 4. Locations with no remaining signal.
+    location_fails$empty <- rep(FALSE, ncol(input))
+    if (drop_empty_locations) {
+        location_fails$empty <- keep_location &
+            colSums(Y[keep_feature, , drop = FALSE]) <= 0
+        keep_location <- keep_location & !location_fails$empty
+    }
+
+    # Settings are recorded in metadata() exactly as given.
+    settings <- mget(c(
+        "assay_name", "min_total", "min_pct_locations", "min_locations",
+        "min_mean", "min_var", "detection_threshold", "model_aware",
+        "smooth_k", "group", "min_group_size", "two_part", "exclude",
+        "exclude_pattern", "exclude_mito", "exclude_ribo",
+        "min_total_per_location", "min_features_per_location",
+        "outlier_nmads", "max_excluded_fraction", "location_mask",
+        "drop_empty_locations"
+    ), envir = environment())
+    summary_info <- tweedspot_filter_summary(
+        input = input, action = action, keep_feature = keep_feature,
+        keep_location = keep_location, feature_fails = feature_fails,
+        location_fails = location_fails, feature_qc = feature_qc,
+        binary_skipped = tweedspot_filter_binary_skipped(
+            Y, keep_feature, keep_location, two_part, labels,
+            feature_qc$min_support
+        ),
+        settings = settings
+    )
+    if (report) {
+        tweedspot_filter_report(
+            input, keep_feature, keep_location, summary_info,
+            feature_qc$min_support
+        )
+    }
+
+    output <- tweedspot_filter_output(
+        input, action, keep_feature, keep_location, feature_fails,
+        location_fails
+    )
+    S4Vectors::metadata(output)$filter_features <- summary_info
+    output
+}
+
+# Validate the arguments of filter_features() and resolve `group`. Checks run
+# in the same order as the arguments are used; returns the group labels, or
+# NULL without `group`.
+tweedspot_filter_check_args <- function(
+        input, group, min_total, min_pct_locations, min_locations, min_mean,
+        min_var, detection_threshold, min_total_per_location,
+        min_features_per_location, outlier_nmads, max_excluded_fraction,
+        smooth_k, min_group_size, model_aware, two_part, exclude_mito,
+        exclude_ribo, drop_empty_locations, report) {
     tweedspot_check_scalar(min_total, "min_total", min_value = 0)
     tweedspot_check_scalar(min_pct_locations, "min_pct_locations",
         min_value = 0,
@@ -192,17 +300,14 @@ filter_features <- function(input,
     )) {
         tweedspot_check_flag(get(flag), flag)
     }
+    labels
+}
 
-    Y <- tweedspot_get_assay(input, assay_name)
-    if (min(Y) < 0) {
-        stop(
-            "`filter_features()` expects a non-negative assay; `", assay_name,
-            "` contains negative values."
-        )
-    }
-    mask <- tweedspot_location_mask(input, location_mask)
-
-    # 1. Named exclusions.
+# Named exclusions (step 1 of filter_features()): features listed in
+# `exclude`, matching `exclude_pattern`, or mitochondrial/ribosomal genes.
+tweedspot_filter_named <- function(
+        input, exclude, exclude_pattern, feature_name_col, exclude_mito,
+        exclude_ribo, feature_type_col) {
     excluded <- tweedspot_explicit_exclusions(
         input = input,
         exclude = exclude,
@@ -219,10 +324,15 @@ filter_features <- function(input,
             feature_type_col = feature_type_col
         )
     }
-    named_out <- excluded | mito_ribo
+    list(excluded = excluded, mito_ribo = mito_ribo)
+}
 
-    # 2. Location QC on the features that are not excluded by name.
-    Y_measured <- Y[!named_out, , drop = FALSE]
+# Location QC (step 2 of filter_features()): computed on the features that
+# are not excluded by name, with the fraction of each location's signal that
+# comes from excluded features. Returns a named list of logical failures.
+tweedspot_filter_location_qc <- function(
+        Y, named_out, mask, detection_threshold, min_total_per_location,
+        min_features_per_location, outlier_nmads, max_excluded_fraction) {
     excluded_fraction <- NULL
     if (any(named_out)) {
         totals_all <- colSums(Y)
@@ -232,8 +342,8 @@ filter_features <- function(input,
             0
         )
     }
-    location_fails <- tweedspot_location_filters(
-        Y = Y_measured,
+    tweedspot_location_filters(
+        Y = Y[!named_out, , drop = FALSE],
         detection_threshold = detection_threshold,
         min_total_per_location = min_total_per_location,
         min_features_per_location = min_features_per_location,
@@ -242,9 +352,16 @@ filter_features <- function(input,
         max_excluded_fraction = max_excluded_fraction,
         mask = mask
     )
-    keep_location <- !Reduce(`|`, location_fails)
+}
 
-    # 3. Feature thresholds on the locations that pass QC.
+# Feature QC (step 3 of filter_features()) on the locations that pass location
+# QC, including the model-aware minimum (checked per group with `labels`).
+# Returns the named list of logical failures, the minimum support used, and
+# the per-group support (NULL without groups).
+tweedspot_filter_feature_qc <- function(
+        input, Y, keep_location, labels, model_aware, smooth_k,
+        min_group_size, min_total, min_pct_locations, min_locations,
+        min_mean, min_var, detection_threshold) {
     coords <- SpatialExperiment::spatialCoords(input)[keep_location, ,
         drop = FALSE]
     group_support <- NULL
@@ -260,7 +377,7 @@ filter_features <- function(input,
     } else {
         min_support <- 0L
     }
-    feature_fails <- tweedspot_feature_filters(
+    fails <- tweedspot_feature_filters(
         Y = Y[, keep_location, drop = FALSE],
         min_total = min_total,
         min_pct_locations = min_pct_locations,
@@ -271,85 +388,79 @@ filter_features <- function(input,
         min_support = min_support
     )
     if (!is.null(group_support)) {
-        feature_fails$low_model_support <- if (ncol(group_support$supported)) {
+        fails$low_model_support <- if (ncol(group_support$supported)) {
             rowSums(group_support$supported) == 0L
         } else {
             rep(TRUE, nrow(input))
         }
     }
-    feature_fails$excluded <- excluded
-    feature_fails$mito_ribo <- mito_ribo
-    keep_feature <- !Reduce(`|`, feature_fails)
+    list(
+        fails = fails, min_support = min_support,
+        group_support = group_support
+    )
+}
 
-    # 4. Locations with no remaining signal.
-    location_fails$empty <- rep(FALSE, ncol(input))
-    if (drop_empty_locations) {
-        location_fails$empty <- keep_location &
-            colSums(Y[keep_feature, , drop = FALSE]) <= 0
-        keep_location <- keep_location & !location_fails$empty
+# Number of kept features whose presence/absence part tweedspot(two_part =
+# TRUE) will skip: fewer than `min_support` detected or undetected locations.
+tweedspot_filter_binary_skipped <- function(
+        Y, keep_feature, keep_location, two_part, labels, min_support) {
+    if (!(two_part && is.null(labels) && min_support > 0L &&
+        any(keep_feature))) {
+        return(0L)
     }
+    Yk <- Y[keep_feature, keep_location, drop = FALSE]
+    n_det <- rowSums(Yk > 0)
+    sum(n_det < min_support | (ncol(Yk) - n_det) < min_support)
+}
 
-    binary_skipped <- 0L
-    if (two_part && is.null(labels) && min_support > 0L && any(keep_feature)) {
-        Yk <- Y[keep_feature, keep_location, drop = FALSE]
-        n_det <- rowSums(Yk > 0)
-        binary_skipped <-
-            sum(n_det < min_support | (ncol(Yk) - n_det) < min_support)
-    }
-
-    feature_counts <- vapply(feature_fails, sum, integer(1))
-    location_counts <- vapply(location_fails, sum, integer(1))
-    summary_info <- list(
+# The record stored in metadata(output)$filter_features.
+tweedspot_filter_summary <- function(
+        input, action, keep_feature, keep_location, feature_fails,
+        location_fails, feature_qc, binary_skipped, settings) {
+    group_support <- feature_qc$group_support
+    list(
         action = action,
         n_features = c(before = nrow(input), kept = sum(keep_feature)),
         n_locations = c(before = ncol(input), kept = sum(keep_location)),
-        feature_failures = feature_counts,
-        location_failures = location_counts,
-        min_support = if (is.null(group_support)) min_support else
+        feature_failures = vapply(feature_fails, sum, integer(1)),
+        location_failures = vapply(location_fails, sum, integer(1)),
+        min_support = if (is.null(group_support)) feature_qc$min_support else
             group_support$min_support,
         group_support = if (is.null(group_support)) NULL else
             group_support$supported,
         binary_part_skipped = binary_skipped,
-        settings = list(
-            assay_name = assay_name, min_total = min_total,
-            min_pct_locations = min_pct_locations,
-            min_locations = min_locations,
-            min_mean = min_mean, min_var = min_var,
-            detection_threshold = detection_threshold,
-            model_aware = model_aware,
-            smooth_k = smooth_k, group = group, min_group_size = min_group_size,
-            two_part = two_part, exclude = exclude,
-            exclude_pattern = exclude_pattern, exclude_mito = exclude_mito,
-            exclude_ribo = exclude_ribo,
-            min_total_per_location = min_total_per_location,
-            min_features_per_location = min_features_per_location,
-            outlier_nmads = outlier_nmads,
-            max_excluded_fraction = max_excluded_fraction,
-            location_mask = location_mask,
-            drop_empty_locations = drop_empty_locations
-        )
+        settings = settings
     )
+}
 
-    if (report) {
-        tweedspot_report_filtering(
-            n_features_kept = sum(keep_feature),
-            n_features_before = nrow(input),
-            n_locations_kept = sum(keep_location),
-            n_locations_before = ncol(input),
-            feature_counts = feature_counts,
-            location_counts = location_counts,
-            action = action
+# Messages printed by filter_features(report = TRUE).
+tweedspot_filter_report <- function(
+        input, keep_feature, keep_location, summary_info, min_support) {
+    tweedspot_report_filtering(
+        n_features_kept = sum(keep_feature),
+        n_features_before = nrow(input),
+        n_locations_kept = sum(keep_location),
+        n_locations_before = ncol(input),
+        feature_counts = summary_info$feature_failures,
+        location_counts = summary_info$location_failures,
+        action = summary_info$action
+    )
+    if (summary_info$binary_part_skipped > 0L) {
+        message(
+            summary_info$binary_part_skipped,
+            " kept feature(s) have fewer than ", min_support,
+            " detected or undetected locations; ",
+            "tweedspot(two_part = TRUE) will test them with the count part ",
+            "only."
         )
-        if (binary_skipped > 0L) {
-            message(
-                binary_skipped, " kept feature(s) have fewer than ",
-                min_support,
-                " detected or undetected locations; tweedspot(two_part = ",
-                "TRUE) will test them with the count part only."
-            )
-        }
     }
+}
 
+# Build the returned object: the retained subset (`action = "drop"`) or the
+# full object with filter_keep / filter_reason columns (`action = "flag"`).
+tweedspot_filter_output <- function(
+        input, action, keep_feature, keep_location, feature_fails,
+        location_fails) {
     if (identical(action, "flag")) {
         output <- input
         rd <- SummarizedExperiment::rowData(output)
@@ -370,7 +481,6 @@ filter_features <- function(input,
             call. = FALSE
         )
     }
-    S4Vectors::metadata(output)$filter_features <- summary_info
     output
 }
 
