@@ -149,6 +149,41 @@ spe <- scran::computeSumFactors(spe)
 summary(spe$sizeFactor)
 ```
 
+## Using your own data
+
+To analyze your own data, build a `SpatialExperiment` from a
+feature-by-location matrix of raw counts and a matrix of spatial coordinates
+with one row per location. A sparse `dgCMatrix` works as well as a dense
+matrix. Location metadata such as cell types go in `colData`, and readable gene
+names can be stored in a `gene_name` column of `rowData`, which `TweedSpot`
+uses to label results and plots. The small simulated example below has 20
+genes measured on a 10 by 10 grid of spots.
+
+```{r own-data}
+set.seed(1)
+my_counts <- matrix(
+    rpois(20 * 100, lambda = 5),
+    nrow = 20,
+    dimnames = list(paste0("gene", seq_len(20)), paste0("spot", seq_len(100)))
+)
+my_coords <- cbind(
+    x = rep(seq_len(10), times = 10),
+    y = rep(seq_len(10), each = 10)
+)
+my_spe <- SpatialExperiment(
+    assays = list(counts = my_counts),
+    rowData = DataFrame(gene_name = paste0("Gene", seq_len(20))),
+    colData = DataFrame(cell_type = sample(c("A", "B"), 100, replace = TRUE)),
+    spatialCoords = my_coords
+)
+my_spe
+```
+
+For 10x Visium data, `SpatialExperiment::read10xVisium()` reads Space Ranger
+output directly. The `SpatialExperiment` documentation
+(<https://bioconductor.org/packages/SpatialExperiment>) describes the class
+and its constructors in more detail.
+
 # Prefilter features
 
 `filter_features()` removes features with limited information before model
