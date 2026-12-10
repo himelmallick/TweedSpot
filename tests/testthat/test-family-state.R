@@ -3,7 +3,8 @@
 
 state_data <- function() {
     set.seed(21)
-    grid <- expand.grid(x = seq(-1, 1, length.out = 25), y = seq(-1, 1, length.out = 25))
+    grid <- expand.grid(x = seq(-1, 1, length.out = 25),
+        y = seq(-1, 1, length.out = 25))
     n <- nrow(grid)
     list(
         grid = grid,
@@ -19,7 +20,8 @@ fit_power <- function(expr, family, grid) {
         expr ~ s(x, y, k = 20) + offset(log(libsz)), family, d,
         "REML", FALSE, TRUE, 1L
     )
-    c(p = tweedspot_family_power(fit), pval = summary(fit)$s.table[1, "p-value"])
+    c(p = tweedspot_family_power(fit),
+        pval = summary(fit)$s.table[1, "p-value"])
 }
 
 test_that("a reused Tweedie family gives order-independent fits", {
@@ -27,7 +29,8 @@ test_that("a reused Tweedie family gives order-independent fits", {
     shared <- tweedspot_resolve_family("tw", NULL, Y = sd$second)
     fit_power(sd$first, shared, sd$grid)
     after_first <- fit_power(sd$second, shared, sd$grid)
-    alone <- fit_power(sd$second, tweedspot_resolve_family("tw", NULL, Y = sd$second), sd$grid)
+    alone <- fit_power(sd$second,
+        tweedspot_resolve_family("tw", NULL, Y = sd$second), sd$grid)
     expect_equal(after_first, alone, tolerance = 1e-6)
 })
 
@@ -61,17 +64,21 @@ test_that("tweedspot() results do not depend on gene order", {
     run <- function(m) {
         rd <- SummarizedExperiment::rowData(tweedspot(
             make_spe(m),
-            smooth_k = 20, BPPARAM = BiocParallel::SerialParam(), verbose = FALSE
+            smooth_k = 20, BPPARAM = BiocParallel::SerialParam(),
+            verbose = FALSE
         ))
         stats::setNames(rd$tweedspot_pval, rownames(m))
     }
     forward <- run(counts)
     reverse <- run(counts[2:1, ])
-    expect_equal(forward[c("first", "second")], reverse[c("first", "second")], tolerance = 1e-6)
+    expect_equal(forward[c("first", "second")], reverse[c("first", "second")],
+        tolerance = 1e-6)
 })
 
 test_that("default Tweedie power is bounded at 1.1 for integer data only", {
     bound <- function(fam) get(".a", envir = environment(fam$getTheta))
-    expect_equal(bound(tweedspot_resolve_family("tw", NULL, Y = c(0, 1, 5))), 1.1)
-    expect_equal(bound(tweedspot_resolve_family("tw", NULL, Y = c(0, 1.5, 5))), 1.01)
+    expect_equal(bound(tweedspot_resolve_family("tw", NULL, Y = c(0, 1, 5))),
+        1.1)
+    expect_equal(bound(tweedspot_resolve_family("tw", NULL, Y = c(0, 1.5, 5))),
+        1.01)
 })

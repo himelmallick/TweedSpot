@@ -92,20 +92,24 @@ default, its adjusted p-value and deviance explained.
 }
 \examples{
 if (requireNamespace("ggplot2", quietly = TRUE)) {
-  set.seed(1)
-  grid <- expand.grid(x = 1:12, y = 1:12)
-  counts <- rbind(
-    band = stats::rpois(144, ifelse(grid$y > 6, 12, 2)),
-    spot = stats::rpois(144, 2 + 10 * exp(-((grid$x - 4)^2 + (grid$y - 4)^2) / 6)),
-    flat = stats::rpois(144, 5)
-  )
-  colnames(counts) <- paste0("spot", seq_len(ncol(counts)))
-  spe <- SpatialExperiment::SpatialExperiment(
-    assays = list(counts = counts),
-    spatialCoords = as.matrix(grid)
-  )
-  spe <- tweedspot(spe, smooth_k = 10, size_factor_method = "library_size",
-                   BPPARAM = BiocParallel::SerialParam(), verbose = FALSE)
-  plot_top_features(spe, n_top = 2)
+    set.seed(1)
+    grid <- expand.grid(x = 1:12, y = 1:12)
+    counts <- rbind(
+        band = stats::rpois(144, ifelse(grid$y > 6, 12, 2)),
+        spot = stats::rpois(
+            144, 2 + 10 * exp(-((grid$x - 4)^2 + (grid$y - 4)^2) / 6)
+        ),
+        flat = stats::rpois(144, 5)
+    )
+    colnames(counts) <- paste0("spot", seq_len(ncol(counts)))
+    spe <- SpatialExperiment::SpatialExperiment(
+        assays = list(counts = counts),
+        spatialCoords = as.matrix(grid)
+    )
+    spe <- tweedspot(spe,
+        smooth_k = 10, size_factor_method = "library_size",
+        BPPARAM = BiocParallel::SerialParam(), verbose = FALSE
+    )
+    plot_top_features(spe, n_top = 2)
 }
 }

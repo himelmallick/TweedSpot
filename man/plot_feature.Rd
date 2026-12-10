@@ -86,19 +86,21 @@ For a two-part run (\code{two_part = TRUE}) the panels show the count
 \examples{
 if (requireNamespace("ggplot2", quietly = TRUE) &&
     requireNamespace("patchwork", quietly = TRUE)) {
-  set.seed(1)
-  grid <- expand.grid(x = 1:12, y = 1:12)
-  counts <- rbind(
-    band = stats::rpois(144, ifelse(grid$y > 6, 12, 2)),
-    flat = stats::rpois(144, 5)
-  )
-  colnames(counts) <- paste0("spot", seq_len(ncol(counts)))
-  spe <- SpatialExperiment::SpatialExperiment(
-    assays = list(counts = counts),
-    spatialCoords = as.matrix(grid)
-  )
-  spe <- tweedspot(spe, smooth_k = 10, size_factor_method = "library_size",
-                   BPPARAM = BiocParallel::SerialParam(), verbose = FALSE)
-  plot_feature(spe, "band")
+    set.seed(1)
+    grid <- expand.grid(x = 1:12, y = 1:12)
+    counts <- rbind(
+        band = stats::rpois(144, ifelse(grid$y > 6, 12, 2)),
+        flat = stats::rpois(144, 5)
+    )
+    colnames(counts) <- paste0("spot", seq_len(ncol(counts)))
+    spe <- SpatialExperiment::SpatialExperiment(
+        assays = list(counts = counts),
+        spatialCoords = as.matrix(grid)
+    )
+    spe <- tweedspot(spe,
+        smooth_k = 10, size_factor_method = "library_size",
+        BPPARAM = BiocParallel::SerialParam(), verbose = FALSE
+    )
+    plot_feature(spe, "band")
 }
 }

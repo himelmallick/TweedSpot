@@ -165,9 +165,12 @@ filter_features <- function(input,
     tweedspot_check_scalar(min_locations, "min_locations", min_value = 0)
     tweedspot_check_scalar(min_mean, "min_mean", min_value = 0)
     tweedspot_check_scalar(min_var, "min_var", min_value = 0)
-    tweedspot_check_scalar(detection_threshold, "detection_threshold", min_value = 0)
-    tweedspot_check_scalar(min_total_per_location, "min_total_per_location", min_value = 0)
-    tweedspot_check_scalar(min_features_per_location, "min_features_per_location",
+    tweedspot_check_scalar(detection_threshold, "detection_threshold",
+        min_value = 0)
+    tweedspot_check_scalar(min_total_per_location, "min_total_per_location",
+        min_value = 0)
+    tweedspot_check_scalar(min_features_per_location,
+        "min_features_per_location",
         min_value = 0
     )
     if (!is.null(outlier_nmads)) {
@@ -242,7 +245,8 @@ filter_features <- function(input,
     keep_location <- !Reduce(`|`, location_fails)
 
     # 3. Feature thresholds on the locations that pass QC.
-    coords <- SpatialExperiment::spatialCoords(input)[keep_location, , drop = FALSE]
+    coords <- SpatialExperiment::spatialCoords(input)[keep_location, ,
+        drop = FALSE]
     group_support <- NULL
     if (model_aware && !is.null(labels)) {
         # Support is checked within each group; the global minimum is then off.
@@ -289,7 +293,8 @@ filter_features <- function(input,
     if (two_part && is.null(labels) && min_support > 0L && any(keep_feature)) {
         Yk <- Y[keep_feature, keep_location, drop = FALSE]
         n_det <- rowSums(Yk > 0)
-        binary_skipped <- sum(n_det < min_support | (ncol(Yk) - n_det) < min_support)
+        binary_skipped <-
+            sum(n_det < min_support | (ncol(Yk) - n_det) < min_support)
     }
 
     feature_counts <- vapply(feature_fails, sum, integer(1))
@@ -300,14 +305,18 @@ filter_features <- function(input,
         n_locations = c(before = ncol(input), kept = sum(keep_location)),
         feature_failures = feature_counts,
         location_failures = location_counts,
-        min_support = if (is.null(group_support)) min_support else group_support$min_support,
-        group_support = if (is.null(group_support)) NULL else group_support$supported,
+        min_support = if (is.null(group_support)) min_support else
+            group_support$min_support,
+        group_support = if (is.null(group_support)) NULL else
+            group_support$supported,
         binary_part_skipped = binary_skipped,
         settings = list(
             assay_name = assay_name, min_total = min_total,
-            min_pct_locations = min_pct_locations, min_locations = min_locations,
+            min_pct_locations = min_pct_locations,
+            min_locations = min_locations,
             min_mean = min_mean, min_var = min_var,
-            detection_threshold = detection_threshold, model_aware = model_aware,
+            detection_threshold = detection_threshold,
+            model_aware = model_aware,
             smooth_k = smooth_k, group = group, min_group_size = min_group_size,
             two_part = two_part, exclude = exclude,
             exclude_pattern = exclude_pattern, exclude_mito = exclude_mito,
@@ -333,9 +342,10 @@ filter_features <- function(input,
         )
         if (binary_skipped > 0L) {
             message(
-                binary_skipped, " kept feature(s) have fewer than ", min_support,
-                " detected or undetected locations; tweedspot(two_part = TRUE) will ",
-                "test them with the count part only."
+                binary_skipped, " kept feature(s) have fewer than ",
+                min_support,
+                " detected or undetected locations; tweedspot(two_part = ",
+                "TRUE) will test them with the count part only."
             )
         }
     }
@@ -354,7 +364,8 @@ filter_features <- function(input,
         output <- input[keep_feature, keep_location]
     }
     if (!any(keep_feature) || !any(keep_location)) {
-        warning("filter_features() kept ", sum(keep_feature), " feature(s) and ",
+        warning("filter_features() kept ", sum(keep_feature),
+            " feature(s) and ",
             sum(keep_location), " location(s); check the thresholds.",
             call. = FALSE
         )
@@ -388,15 +399,19 @@ tweedspot_location_mask <- function(input, location_mask) {
 # smooth has basis functions. Groups below `min_group_size` are ignored.
 tweedspot_group_support <- function(Y, coords, labels, smooth_k, min_group_size,
                                     detection_threshold = 0) {
-    levels_ok <- levels(labels)[tabulate(labels, nlevels(labels)) >= min_group_size]
+    levels_ok <- levels(labels)[tabulate(labels, nlevels(labels)) >=
+        min_group_size]
     supported <- matrix(FALSE, nrow(Y), length(levels_ok),
         dimnames = list(rownames(Y), levels_ok)
     )
     min_support <- stats::setNames(integer(length(levels_ok)), levels_ok)
     for (g in levels_ok) {
         idx <- which(labels == g)
-        min_support[[g]] <- tweedspot_basis_k(coords[idx, , drop = FALSE], smooth_k)
-        supported[, g] <- rowSums(Y[, idx, drop = FALSE] > detection_threshold) >= min_support[[g]]
+        min_support[[g]] <-
+            tweedspot_basis_k(coords[idx, , drop = FALSE], smooth_k)
+        supported[, g] <-
+            rowSums(Y[, idx, drop = FALSE] > detection_threshold) >=
+                min_support[[g]]
     }
     list(supported = supported, min_support = min_support)
 }

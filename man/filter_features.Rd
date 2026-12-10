@@ -181,13 +181,15 @@ counts[2, 1:2] <- 3
 rownames(counts) <- c("GENE1", "RARE1", "MT-CO1", "NegPrb1", "GENE5")
 colnames(counts) <- paste0("spot", seq_len(ncol(counts)))
 spe <- SpatialExperiment::SpatialExperiment(
-  assays = list(counts = counts),
-  spatialCoords = as.matrix(expand.grid(x = 1:6, y = 1:6))
+    assays = list(counts = counts),
+    spatialCoords = as.matrix(expand.grid(x = 1:6, y = 1:6))
 )
 # Drop features, using a smooth with 10 basis functions
 filter_features(spe, smooth_k = 10, exclude_pattern = "^NegPrb")
 # Keep everything but record why each feature or location would be removed
-flagged <- filter_features(spe, smooth_k = 10, exclude_mito = TRUE,
-                           max_excluded_fraction = 0.3, action = "flag")
+flagged <- filter_features(spe,
+    smooth_k = 10, exclude_mito = TRUE,
+    max_excluded_fraction = 0.3, action = "flag"
+)
 SummarizedExperiment::rowData(flagged)[, c("filter_keep", "filter_reason")]
 }

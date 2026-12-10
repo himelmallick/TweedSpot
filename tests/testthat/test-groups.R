@@ -10,7 +10,8 @@ group_spe <- function(n = 600, seed = 3) {
     mk <- function(mu) stats::rnbinom(n, mu = mu * sf, size = 4)
     counts <- rbind(
         MARKER = mk(ifelse(type == "A", 12, 1)), # composition only
-        GRAD_A = mk(ifelse(type == "A", 2 + 8 * (y / 10), 4)), # gradient within A only
+        GRAD_A = mk(ifelse(type == "A", 2 + 8 * (y / 10),
+            4)), # gradient within A only
         SHARED = mk(2 + 8 * (y / 10)), # gradient in every type
         NULL1 = mk(3),
         NULL2 = mk(6)
@@ -22,7 +23,8 @@ group_spe <- function(n = 600, seed = 3) {
         colData = S4Vectors::DataFrame(
             cell_type = type,
             sizeFactor = sf,
-            batch = ifelse(type == "C", "b1", sample(c("b1", "b2"), n, replace = TRUE))
+            batch = ifelse(type == "C", "b1",
+                sample(c("b1", "b2"), n, replace = TRUE))
         )
     )
 }
@@ -48,7 +50,8 @@ test_that("a pure composition effect is not called within any group", {
         BPPARAM = BiocParallel::SerialParam(), verbose = FALSE
     )
     # The ordinary test sees the marker's spatial pattern...
-    expect_lt(SummarizedExperiment::rowData(overall)["MARKER", "tweedspot_padj"], 1e-6)
+    expect_lt(SummarizedExperiment::rowData(overall)["MARKER",
+        "tweedspot_padj"], 1e-6)
     # ...but within every cell type it is flat.
     res <- get_tweedspot_results(run_groups(), group = TRUE)
     marker <- res[res$feature == "MARKER", ]
@@ -82,7 +85,8 @@ test_that("group results have one row per feature and group and are stored", {
     expect_identical(stored$group, "cell_type")
     expect_identical(stored$group_adjust, "stagewise")
     # Group mode leaves the ordinary per-feature columns untouched.
-    expect_false("tweedspot_padj" %in% colnames(SummarizedExperiment::rowData(spe)))
+    expect_false("tweedspot_padj" %in%
+        colnames(SummarizedExperiment::rowData(spe)))
 })
 
 test_that("small groups and unsupported pairs are recorded, not tested", {
@@ -122,13 +126,15 @@ test_that("covariates constant within a group are dropped for that group", {
         "Group 'C': dropping covariate"
     )
     cov <- list(
-        data = data.frame(batch = factor(c("a", "a", "b", "b")), age = c(1, 2, 3, 4)),
+        data = data.frame(batch = factor(c("a", "a", "b", "b")),
+            age = c(1, 2, 3, 4)),
         terms = "batch + age + batch:age"
     )
     sub <- tweedspot_subset_covariates(cov, 1:2, "g")
     expect_identical(sub$terms, "age")
     expect_identical(names(sub$data), "age")
-    expect_identical(tweedspot_subset_covariates(cov, 1:4, "g")$terms, cov$terms)
+    expect_identical(tweedspot_subset_covariates(cov, 1:4, "g")$terms,
+        cov$terms)
     expect_null(tweedspot_subset_covariates(list(
         data = cov$data[, "batch", drop = FALSE],
         terms = "batch"
@@ -148,10 +154,12 @@ test_that("group p-value adjustments behave as documented", {
     global <- tweedspot_group_adjust(res, "global", "BH")
     expect_equal(global$padj[ok], stats::p.adjust(res$pval[ok], "BH"))
     per <- tweedspot_group_adjust(res, "per_group", "BH")
-    expect_equal(per$padj[per$group == "A"], stats::p.adjust(res$pval[res$group == "A"], "BH"))
+    expect_equal(per$padj[per$group == "A"],
+        stats::p.adjust(res$pval[res$group == "A"], "BH"))
 
     stage <- tweedspot_group_adjust(res, "stagewise", "BH", alpha = 0.05)
-    screen <- stats::p.adjust(c(cct(c(1e-6, 0.4)), cct(c(0.03, 0.04)), 0.5), "BH")
+    screen <- stats::p.adjust(c(cct(c(1e-6, 0.4)), cct(c(0.03, 0.04)), 0.5),
+        "BH")
     expect_equal(stage$padj_feature[stage$feature == "f1"], rep(screen[1], 2))
     # Confirmation is at alpha * R / m: here R = 1 of m = 3 features pass.
     expect_identical(sum(screen <= 0.05), 1L)
@@ -161,7 +169,8 @@ test_that("group p-value adjustments behave as documented", {
     expect_true(is.na(stage$padj[6]))
 })
 
-test_that("stage-wise adjustment controls the pair-level false discovery rate", {
+test_that("stage-wise adjustment controls the pair-level false discovery rate",
+    {
     set.seed(10)
     nf <- 1500
     G <- 4
@@ -222,20 +231,24 @@ test_that("accessors return group results", {
     expect_error(get_tweedspot_results(spe, group = 1), "group")
     top <- top_spatial_genes(spe, n = 1, group = c("A", "C"))
     expect_identical(top$group, c("A", "C"))
-    expect_identical(top$feature[top$group == "A"], top_spatial_genes(spe, n = 1, group = "A")$feature)
+    expect_identical(top$feature[top$group == "A"],
+        top_spatial_genes(spe, n = 1, group = "A")$feature)
     expect_identical(nrow(top_spatial_genes(spe, n = 4, group = TRUE)), 4L)
     plain <- tweedspot(group_spe(),
         smooth_k = 10, BPPARAM = BiocParallel::SerialParam(),
         verbose = FALSE
     )
-    expect_error(get_tweedspot_results(plain, group = TRUE), "run `tweedspot\\(group")
+    expect_error(get_tweedspot_results(plain, group = TRUE),
+        "run `tweedspot\\(group")
 })
 
 test_that("group labels are validated and missing labels are skipped", {
     spe <- group_spe()
-    expect_error(tweedspot(spe, group = "missing", verbose = FALSE), "must name a column")
+    expect_error(tweedspot(spe, group = "missing", verbose = FALSE),
+        "must name a column")
     spe$score <- stats::runif(ncol(spe))
-    expect_error(tweedspot(spe, group = "score", verbose = FALSE), "discrete labels")
+    expect_error(tweedspot(spe, group = "score", verbose = FALSE),
+        "discrete labels")
     spe$cell_type[1:20] <- NA
     expect_message(
         res <- tweedspot(spe,
@@ -245,7 +258,8 @@ test_that("group labels are validated and missing labels are skipped", {
         "20 location\\(s\\) with a missing"
     )
     tab <- get_tweedspot_results(res, group = TRUE)
-    expect_identical(sum(tab$n_locations[tab$feature == "NULL1"]), ncol(spe) - 20L)
+    expect_identical(sum(tab$n_locations[tab$feature == "NULL1"]),
+        ncol(spe) - 20L)
 })
 
 test_that("a failing group gives a warning, not an error", {
@@ -278,15 +292,18 @@ test_that("filter_features checks model support within each group", {
     only_a[a[1:30]] <- 5
     # NOWHERE: detected in 4 cells of each type.
     nowhere <- rep(0, ncol(spe))
-    nowhere[unlist(lapply(c("A", "B", "C"), function(g) which(type == g)[1:4]))] <- 5
+    nowhere[unlist(
+        lapply(c("A", "B", "C"), function(g) which(type == g)[1:4]))] <- 5
     counts <- rbind(counts, ONLY_A = only_a, NOWHERE = nowhere)
     spe2 <- SpatialExperiment::SpatialExperiment(
         assays = list(counts = counts),
         spatialCoords = SpatialExperiment::spatialCoords(spe),
         colData = SummarizedExperiment::colData(spe)
     )
-    base <- list(input = spe2, min_total = 0, min_pct_locations = 0, smooth_k = 10)
-    grouped <- do.call(filter_features, c(base, group = "cell_type", action = "flag"))
+    base <- list(input = spe2, min_total = 0, min_pct_locations = 0,
+        smooth_k = 10)
+    grouped <- do.call(filter_features,
+        c(base, group = "cell_type", action = "flag"))
     rd <- SummarizedExperiment::rowData(grouped)
     expect_true(rd["ONLY_A", "filter_keep"])
     expect_false(rd["NOWHERE", "filter_keep"])
@@ -302,7 +319,8 @@ test_that("filter_features checks model support within each group", {
         group = "cell_type", min_group_size = 160,
         action = "flag"
     ))
-    expect_false("C" %in% colnames(S4Vectors::metadata(big_only)$filter_features$group_support))
+    expect_false("C" %in%
+        colnames(S4Vectors::metadata(big_only)$filter_features$group_support))
 })
 
 # ---- results from different runs never mix -----------------------------------
@@ -321,7 +339,9 @@ test_that("a group run replaces an earlier ordinary run, and vice versa", {
         "Replacing results from a previous tweedspot\\(\\) run"
     )
     rd <- SummarizedExperiment::rowData(grouped)
-    expect_false(any(c("tweedspot_padj", "tweedspot_pval", "tweedspot_stat") %in% colnames(rd)))
+    expect_false(
+        any(c("tweedspot_padj", "tweedspot_pval", "tweedspot_stat") %in%
+            colnames(rd)))
     expect_error(get_tweedspot_results(grouped), "result columns not found")
 
     back <- tweedspot(grouped,
@@ -329,8 +349,11 @@ test_that("a group run replaces an earlier ordinary run, and vice versa", {
         verbose = FALSE
     )
     expect_null(S4Vectors::metadata(back)$tweedspot_group)
-    expect_false(any(grepl("^tweedspot_group", colnames(SummarizedExperiment::rowData(back)))))
-    expect_error(get_tweedspot_results(back, group = TRUE), "run `tweedspot\\(group")
+    expect_false(
+        any(grepl("^tweedspot_group",
+            colnames(SummarizedExperiment::rowData(back)))))
+    expect_error(get_tweedspot_results(back, group = TRUE),
+        "run `tweedspot\\(group")
     expect_null(S4Vectors::metadata(back)$tweedspot$group)
 })
 
@@ -349,7 +372,8 @@ test_that("group results follow feature subsetting and warn on location changes"
         smooth_k = 10,
         BPPARAM = BiocParallel::SerialParam(), verbose = FALSE
     )
-    expect_warning(get_tweedspot_results(ordinary[, 1:100]), "locations were subset")
+    expect_warning(get_tweedspot_results(ordinary[, 1:100]),
+        "locations were subset")
     expect_silent(get_tweedspot_results(ordinary[1:2, ]))
     expect_identical(
         get_tweedspot_results(ordinary, sort_by = "none")$feature,
@@ -372,14 +396,16 @@ test_that("plots follow a group run and refuse mismatched requests", {
     expect_identical(top$labels$title, "A")
     expected <- get_tweedspot_results(spe, group = "A")
     expected <- expected[expected$tested, ]
-    expect_match(levels(top$data$panel)[1], paste0("^", expected$feature[1], "\\n"))
+    expect_match(levels(top$data$panel)[1],
+        paste0("^", expected$feature[1], "\\n"))
     expect_identical(nrow(top$data), 2L * sum(spe$cell_type == "A"))
 
     ordinary <- tweedspot(group_spe(),
         smooth_k = 10,
         BPPARAM = BiocParallel::SerialParam(), verbose = FALSE
     )
-    expect_error(plot_feature(ordinary, "GRAD_A", group = "A"), "applies only to results")
+    expect_error(plot_feature(ordinary, "GRAD_A", group = "A"),
+        "applies only to results")
     expect_error(plot_top_features(spe), "Choose the group to plot")
 })
 

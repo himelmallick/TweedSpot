@@ -4,7 +4,8 @@ test_that("tweedspot_libsize uses sizeFactor when present and repairs bad values
     SummarizedExperiment::colData(spe)$sizeFactor <- c(1, NA, 2, 0, 3, 4)
 
     expect_warning(
-        libsz <- TweedSpot:::tweedspot_libsize(spe, Y, size_factor_method = "scran"),
+        libsz <- TweedSpot:::tweedspot_libsize(spe, Y,
+            size_factor_method = "scran"),
         "2 size factor\\(s\\) were missing, zero, or negative"
     )
 
@@ -37,10 +38,15 @@ test_that("tweedspot_as_numeric handles S4 vector-like size factors", {
 })
 
 test_that("tweedspot_check_scalar validates numeric bounds", {
-    expect_no_error(TweedSpot:::tweedspot_check_scalar(1, "x", min_value = 0, max_value = 2))
-    expect_error(TweedSpot:::tweedspot_check_scalar("a", "x"), "single numeric value")
-    expect_error(TweedSpot:::tweedspot_check_scalar(-1, "x", min_value = 0), "greater than or equal to 0")
-    expect_error(TweedSpot:::tweedspot_check_scalar(3, "x", max_value = 2), "less than or equal to 2")
+    expect_no_error(
+        TweedSpot:::tweedspot_check_scalar(1, "x", min_value = 0,
+            max_value = 2))
+    expect_error(TweedSpot:::tweedspot_check_scalar("a", "x"),
+        "single numeric value")
+    expect_error(TweedSpot:::tweedspot_check_scalar(-1, "x", min_value = 0),
+        "greater than or equal to 0")
+    expect_error(TweedSpot:::tweedspot_check_scalar(3, "x", max_value = 2),
+        "less than or equal to 2")
 })
 
 test_that("tweedspot_order_results sorts with statistic tie-breaking", {
@@ -49,14 +55,17 @@ test_that("tweedspot_order_results sorts with statistic tie-breaking", {
         stat = c(2, 5, 1)
     )
 
-    asc <- TweedSpot:::tweedspot_order_results(res, key_col = "padj", decreasing = FALSE)
-    desc <- TweedSpot:::tweedspot_order_results(res, key_col = "stat", decreasing = TRUE)
+    asc <- TweedSpot:::tweedspot_order_results(res, key_col = "padj",
+        decreasing = FALSE)
+    desc <- TweedSpot:::tweedspot_order_results(res, key_col = "stat",
+        decreasing = TRUE)
 
     expect_equal(asc$stat, c(5, 2, 1))
     expect_equal(desc$stat, c(5, 2, 1))
 })
 
-test_that("annotation exclusions support name and feature-type based filtering", {
+test_that("annotation exclusions support name and feature-type based filtering",
+    {
     spe <- mock_spe()
     rd <- SummarizedExperiment::rowData(spe)
     rd$biotype <- c("mitochondrial_gene", "ribosomal protein", "other", "other")
@@ -105,12 +114,14 @@ test_that("mitochondrial and ribosomal name patterns avoid look-alike genes", {
     mito <- TweedSpot:::tweedspot_annotation_exclusions(spe, TRUE, FALSE)
     ribo <- TweedSpot:::tweedspot_annotation_exclusions(spe, FALSE, TRUE)
     expect_identical(genes[mito], c("MT-CO1", "mt-Nd1", "MT.ATP6"))
-    expect_identical(genes[ribo], c("RPL10A", "RPS4Y1", "RPLP0", "RPSA", "MRPL12", "Rpl7a"))
+    expect_identical(genes[ribo],
+        c("RPL10A", "RPS4Y1", "RPLP0", "RPSA", "MRPL12", "Rpl7a"))
 })
 
 test_that("covariate parsing supports formulas and character vectors", {
     spe <- mock_spe()
-    SummarizedExperiment::colData(spe)$group_chr <- rep(c("x", "y"), length.out = ncol(spe))
+    SummarizedExperiment::colData(spe)$group_chr <-
+        rep(c("x", "y"), length.out = ncol(spe))
 
     cov_formula <- TweedSpot:::tweedspot_covariates(spe, ~batch)
     cov_char <- TweedSpot:::tweedspot_covariates(spe, "group_chr")
@@ -124,19 +135,24 @@ test_that("covariate parsing rejects invalid inputs", {
     spe <- mock_spe()
 
     expect_null(TweedSpot:::tweedspot_covariates(spe, NULL))
-    expect_error(TweedSpot:::tweedspot_covariates(spe, ~1), "must reference at least one column")
+    expect_error(TweedSpot:::tweedspot_covariates(spe, ~1),
+        "must reference at least one column")
     expect_error(TweedSpot:::tweedspot_covariates(spe, "missing"), "not found")
 
     SummarizedExperiment::colData(spe)$bad <- I(vector("list", ncol(spe)))
-    expect_error(TweedSpot:::tweedspot_covariates(spe, "bad"), "must be numeric, logical, character, or factor")
+    expect_error(TweedSpot:::tweedspot_covariates(spe, "bad"),
+        "must be numeric, logical, character, or factor")
 
     spe_na <- mock_spe()
     SummarizedExperiment::colData(spe_na)$batch[1] <- NA
-    expect_error(TweedSpot:::tweedspot_covariates(spe_na, ~batch), "must not contain missing values")
+    expect_error(TweedSpot:::tweedspot_covariates(spe_na, ~batch),
+        "must not contain missing values")
 
     spe_reserved <- mock_spe()
-    SummarizedExperiment::colData(spe_reserved)$expr <- seq_len(ncol(spe_reserved))
-    expect_error(TweedSpot:::tweedspot_covariates(spe_reserved, ~expr), "reserved names")
+    SummarizedExperiment::colData(spe_reserved)$expr <-
+        seq_len(ncol(spe_reserved))
+    expect_error(TweedSpot:::tweedspot_covariates(spe_reserved, ~expr),
+        "reserved names")
 })
 
 test_that("tweedie_p resolves to mgcv-supported model families", {
@@ -146,13 +162,19 @@ test_that("tweedie_p resolves to mgcv-supported model families", {
         byrow = TRUE
     )
 
-    expect_s3_class(TweedSpot:::tweedspot_resolve_family("tw", NULL), "extended.family")
-    expect_equal(TweedSpot:::tweedspot_resolve_family("tw", 0)$family, "gaussian")
-    expect_equal(TweedSpot:::tweedspot_resolve_family("tw", 1)$family, "poisson")
-    expect_equal(TweedSpot:::tweedspot_resolve_family("tw", 1.5)$family, "Tweedie(1.5)")
-    expect_equal(TweedSpot:::tweedspot_resolve_family("tw", 2)$family, "Tweedie(2)")
+    expect_s3_class(TweedSpot:::tweedspot_resolve_family("tw", NULL),
+        "extended.family")
+    expect_equal(TweedSpot:::tweedspot_resolve_family("tw", 0)$family,
+        "gaussian")
+    expect_equal(TweedSpot:::tweedspot_resolve_family("tw", 1)$family,
+        "poisson")
+    expect_equal(TweedSpot:::tweedspot_resolve_family("tw", 1.5)$family,
+        "Tweedie(1.5)")
+    expect_equal(TweedSpot:::tweedspot_resolve_family("tw", 2)$family,
+        "Tweedie(2)")
     expect_equal(
-        TweedSpot:::tweedspot_resolve_family("tw", 3, Y = positive_counts)$family,
+        TweedSpot:::tweedspot_resolve_family("tw", 3,
+            Y = positive_counts)$family,
         "inverse.gaussian"
     )
     expect_error(
@@ -164,7 +186,8 @@ test_that("tweedie_p resolves to mgcv-supported model families", {
         "must be one of"
     )
     expect_error(
-        TweedSpot:::tweedspot_resolve_family("tw", 3, Y = matrix(c(0, 1), nrow = 1)),
+        TweedSpot:::tweedspot_resolve_family("tw", 3,
+            Y = matrix(c(0, 1), nrow = 1)),
         "strictly positive"
     )
 })
@@ -180,7 +203,8 @@ test_that("feature resolution and coordinate helpers validate inputs", {
     expect_match(resolved_by_name$label, "GENE3")
     expect_equal(ncol(coords), 2)
 
-    expect_error(TweedSpot:::tweedspot_resolve_gene(spe, c(1, 2)), "must be a single row index")
+    expect_error(TweedSpot:::tweedspot_resolve_gene(spe, c(1, 2)),
+        "must be a single row index")
 })
 
 test_that("basis selection and cct helper cover their branches", {
@@ -188,14 +212,16 @@ test_that("basis selection and cct helper cover their branches", {
     coords_large <- cbind(x = 1:6, y = c(1, 2, 3, 1, 2, 3))
 
     expect_equal(TweedSpot:::tweedspot_basis_k(coords_small), 3L)
-    expect_equal(TweedSpot:::tweedspot_basis_k(coords_large, smooth_k = 100), 5L)
+    expect_equal(TweedSpot:::tweedspot_basis_k(coords_large, smooth_k = 100),
+        5L)
     expect_equal(TweedSpot:::tweedspot_basis_k(coords_large, smooth_k = 2), 3L)
 
     expect_true(is.finite(TweedSpot:::cct(c(0.2, 0.4))))
     expect_true(is.finite(TweedSpot:::cct(c(1e-20, 0.4), weights = c(2, 1))))
 })
 
-test_that("single-gene fitting helper and agnostic engine cover major branches", {
+test_that("single-gene fitting helper and agnostic engine cover major branches",
+    {
     counts <- matrix(
         c(
             0, 1, 2, 3, 4, 5, 5, 4,

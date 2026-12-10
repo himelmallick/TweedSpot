@@ -21,10 +21,10 @@
 #'   `stat` (test statistic of the spatial smooth), `pval`, `padj`, `edf`
 #'   (effective degrees of freedom of the smooth), `dev_expl` (deviance
 #'   explained), and, when available, `p` (Tweedie variance power) and
-#'   `family`. With `group`, one row per feature and group with columns `feature`, `group`, `n_locations`, `n_detected`,
-#'   `tested`, `reason` (why a pair was not tested), `stat`, `pval`, `padj`,
-#'   `padj_feature` (stage-wise screening p-value), `edf`, `dev_expl`, `p`, and
-#'   `family`.
+#'   `family`. With `group`, one row per feature and group with columns
+#'   `feature`, `group`, `n_locations`, `n_detected`, `tested`, `reason` (why a
+#'   pair was not tested), `stat`, `pval`, `padj`, `padj_feature` (stage-wise
+#'   screening p-value), `edf`, `dev_expl`, `p`, and `family`.
 #'
 #' @examples
 #' counts <- matrix(c(1, 2, 3, 4, 2, 2), nrow = 2, byrow = TRUE)
@@ -42,22 +42,27 @@
 #'         tweedspot_dev_expl = c(0.3, 0.1)
 #'     ),
 #'     colData = S4Vectors::DataFrame(sample_id = rep("sample1", ncol(counts))),
-#'     spatialCoords = cbind(x = seq_len(ncol(counts)), y = seq_len(ncol(counts)))
+#'     spatialCoords = cbind(
+#'         x = seq_len(ncol(counts)), y = seq_len(ncol(counts))
+#'     )
 #' )
 #' get_tweedspot_results(spe)
 #' @export
-get_tweedspot_results <- function(input,
-                                  sort_by = c("padj", "none", "pval", "stat", "dev_expl"),
-                                  decreasing = NULL,
-                                  group = NULL) {
+get_tweedspot_results <- function(
+        input,
+        sort_by = c("padj", "none", "pval", "stat", "dev_expl"),
+        decreasing = NULL,
+        group = NULL) {
     stopifnot(methods::is(input, "SpatialExperiment"))
     sort_by <- match.arg(sort_by)
     if (!is.null(group)) {
         return(tweedspot_group_results(input, group, sort_by, decreasing))
     }
-    tweedspot_check_locations(input, S4Vectors::metadata(input)$tweedspot$locations)
+    tweedspot_check_locations(input,
+        S4Vectors::metadata(input)$tweedspot$locations)
     rd <- SummarizedExperiment::rowData(input)
-    required <- paste0("tweedspot_", c("stat", "pval", "padj", "edf", "dev_expl"))
+    required <- paste0("tweedspot_",
+        c("stat", "pval", "padj", "edf", "dev_expl"))
     missing_cols <- setdiff(required, colnames(rd))
     if (length(missing_cols)) {
         stop(sprintf(
@@ -93,10 +98,12 @@ get_tweedspot_results <- function(input,
     if (is.null(decreasing)) {
         decreasing <- sort_by %in% c("stat", "dev_expl")
     }
-    if (!is.logical(decreasing) || length(decreasing) != 1L || is.na(decreasing)) {
+    if (!is.logical(decreasing) || length(decreasing) != 1L ||
+        is.na(decreasing)) {
         stop("`decreasing` must be `TRUE`, `FALSE`, or `NULL`.")
     }
-    res <- tweedspot_order_results(res, key_col = sort_by, decreasing = decreasing)
+    res <- tweedspot_order_results(res, key_col = sort_by,
+        decreasing = decreasing)
     rownames(res) <- NULL
     res
 }
@@ -133,14 +140,17 @@ get_tweedspot_results <- function(input,
 #'         tweedspot_dev_expl = c(0.3, 0.1)
 #'     ),
 #'     colData = S4Vectors::DataFrame(sample_id = rep("sample1", ncol(counts))),
-#'     spatialCoords = cbind(x = seq_len(ncol(counts)), y = seq_len(ncol(counts)))
+#'     spatialCoords = cbind(
+#'         x = seq_len(ncol(counts)), y = seq_len(ncol(counts))
+#'     )
 #' )
 #' top_spatial_genes(spe, n = 1)
 #' @export
-top_spatial_genes <- function(input,
-                              n = 10L,
-                              rank_by = c("padj", "pval", "stat", "dev_expl"),
-                              group = NULL) {
+top_spatial_genes <- function(
+        input,
+        n = 10L,
+        rank_by = c("padj", "pval", "stat", "dev_expl"),
+        group = NULL) {
     stopifnot(methods::is(input, "SpatialExperiment"))
     rank_by <- match.arg(rank_by)
     tweedspot_check_scalar(n, "n", min_value = 1)
@@ -152,8 +162,10 @@ top_spatial_genes <- function(input,
             untested <- setdiff(as.character(group), unique(res$group))
             if (length(untested)) {
                 message(
-                    "No features were tested in group(s): ", paste(untested, collapse = ", "),
-                    " (see the `reason` column of get_tweedspot_results(group = TRUE))."
+                    "No features were tested in group(s): ",
+                    paste(untested, collapse = ", "),
+                    " (see the `reason` column of get_tweedspot_results(group ",
+                    "= TRUE))."
                 )
             }
         }
@@ -173,11 +185,13 @@ top_spatial_genes <- function(input,
 tweedspot_group_results <- function(input, group, sort_by, decreasing) {
     stored <- S4Vectors::metadata(input)$tweedspot_group
     if (is.null(stored)) {
-        stop("No group-specific TweedSpot results found; run `tweedspot(group = ...)` first.")
+        stop("No group-specific TweedSpot results found; run `tweedspot(group ",
+            "= ...)` first.")
     }
     res <- tweedspot_align_group_results(input, stored)
     if (!isTRUE(group)) {
-        if (!is.character(group) && !is.factor(group) && !is.numeric(group) && !is.logical(group)) {
+        if (!is.character(group) && !is.factor(group) && !is.numeric(group) &&
+            !is.logical(group)) {
             stop("`group` must be NULL, TRUE, or one or more group labels.")
         }
         group <- as.character(group)
@@ -194,7 +208,8 @@ tweedspot_group_results <- function(input, group, sort_by, decreasing) {
         if (is.null(decreasing)) {
             decreasing <- sort_by %in% c("stat", "dev_expl")
         }
-        if (!is.logical(decreasing) || length(decreasing) != 1L || is.na(decreasing)) {
+        if (!is.logical(decreasing) || length(decreasing) != 1L ||
+            is.na(decreasing)) {
             stop("`decreasing` must be `TRUE`, `FALSE`, or `NULL`.")
         }
         key <- res[[sort_by]]
@@ -220,14 +235,16 @@ tweedspot_align_group_results <- function(input, stored) {
     if (identical(current, stored$features)) {
         return(res)
     }
-    if (!is.null(current) && !anyDuplicated(current) && !is.null(stored$features) &&
+    if (!is.null(current) && !anyDuplicated(current) &&
+        !is.null(stored$features) &&
         !anyDuplicated(stored$features) && all(current %in% stored$features)) {
         res <- res[res$feature %in% current, , drop = FALSE]
         res$feature_index <- match(res$feature, current)
         return(res)
     }
-    warning("Features changed after `tweedspot()` in a way the stored group results ",
-        "cannot be matched to; re-run `tweedspot()` on the current object.",
+    warning("Features changed after `tweedspot()` in a way the stored group ",
+        "results cannot be matched to; re-run `tweedspot()` on the current ",
+        "object.",
         call. = FALSE
     )
     res

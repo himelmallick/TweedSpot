@@ -17,7 +17,8 @@ mock_spe <- function(counts = NULL) {
 
     row_data <- S4Vectors::DataFrame(
         gene_id = rownames(counts),
-        gene_name = c("MT-CO1", "RPLP0", "GENE3", "GENE4")[seq_len(nrow(counts))],
+        gene_name = c("MT-CO1", "RPLP0", "GENE3",
+            "GENE4")[seq_len(nrow(counts))],
         feature_type = rep("Gene Expression", nrow(counts))
     )
 

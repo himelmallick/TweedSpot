@@ -4,7 +4,8 @@
 \name{TweedSpot-package}
 \alias{TweedSpot}
 \alias{TweedSpot-package}
-\title{TweedSpot: Self-Adaptive Spatial Tweedie Models for Spatially Variable Gene Detection}
+\title{TweedSpot: Self-Adaptive Spatial Tweedie Models for Spatially Variable Gene
+Detection}
 \description{
 TweedSpot provides spatially variable gene detection for spatial omics data
 using Tweedie generalized additive models with spatial smoothing.

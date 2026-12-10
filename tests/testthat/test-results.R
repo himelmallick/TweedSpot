@@ -16,7 +16,8 @@ test_that("get_tweedspot_results sorts by adjusted p-value and statistic", {
         c("feature", "feature_name", "stat", "pval", "padj", "edf", "dev_expl")
     )
     expect_identical(res$feature_name[1], "RPLP0")
-    expect_identical(get_tweedspot_results(spe, sort_by = "dev_expl")$feature[1], "gene2")
+    expect_identical(
+        get_tweedspot_results(spe, sort_by = "dev_expl")$feature[1], "gene2")
     expect_identical(
         get_tweedspot_results(spe, sort_by = "none")$feature,
         paste0("gene", 1:4)

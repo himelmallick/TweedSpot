@@ -71,8 +71,8 @@
 #' @param group_adjust Multiple-testing adjustment across features and groups:
 #'   `"stagewise"` (default), `"global"`, or `"per_group"`. See Details.
 #' @param alpha Target significance level for group results: used by the
-#'   stage-wise adjustment and to summarise `rowData(input)$tweedspot_group_sig`.
-#'   Default `0.05`.
+#'   stage-wise adjustment and to summarise
+#'   `rowData(input)$tweedspot_group_sig`. Default `0.05`.
 #' @param seed Optional whole number. When given, the random-number generator
 #'   is seeded with it for the duration of the call (and restored afterwards),
 #'   so steps that use random numbers, such as SpaNorm's subsampling of
@@ -125,14 +125,14 @@
 #' dispersion, so they differ only in the variance function. Poisson
 #' (\eqn{p = 1}) is not a candidate: its dispersion is fixed at 1, and choosing
 #' it on the same fit that is tested inflates false positives for genes whose
-#' noise happens to look spatial. It remains available as `tweedie_p = 1`. Each candidate is scored by
+#' noise happens to look spatial. It remains available as `tweedie_p = 1`. Each
+#' candidate is scored by
 #' \deqn{\mathrm{BIC} = -2\ell + \log(n)\,\mathrm{df}}
-#' (or \eqn{\mathrm{AIC} = -2\ell + 2\,\mathrm{df}} with
-#' `p_criterion = "AIC"`), where \eqn{\ell} is the maximized
-#' log-likelihood and df the effective degrees of freedom from
-#' [mgcv::logLik.gam()]: smooth EDF, plus one for an estimated scale, plus one
-#' for an estimated Tweedie power. The candidate with the smallest value is used
-#' for the spatial test, and its power is reported in
+#' (or \eqn{\mathrm{AIC} = -2\ell + 2\,\mathrm{df}} with `p_criterion = "AIC"`),
+#' where \eqn{\ell} is the maximized log-likelihood and df the effective degrees
+#' of freedom from [mgcv::logLik.gam()]: smooth EDF, plus one for an estimated
+#' scale, plus one for an estimated Tweedie power. The candidate with the
+#' smallest value is used for the spatial test, and its power is reported in
 #' `rowData(input)$tweedspot_p` and `rowData(input)$tweedspot_family`. For
 #' integer data the estimated Tweedie power is restricted to \eqn{p \ge 1.1},
 #' because as \eqn{p \to 1} the Tweedie density concentrates on spikes at the
@@ -196,8 +196,12 @@
 #'         gene_id = rownames(counts),
 #'         gene_name = rownames(counts)
 #'     ),
-#'     colData = S4Vectors::DataFrame(batch = rep(c("A", "B"), length.out = ncol(counts))),
-#'     spatialCoords = cbind(x = seq_len(ncol(counts)), y = seq_len(ncol(counts)))
+#'     colData = S4Vectors::DataFrame(
+#'         batch = rep(c("A", "B"), length.out = ncol(counts))
+#'     ),
+#'     spatialCoords = cbind(
+#'         x = seq_len(ncol(counts)), y = seq_len(ncol(counts))
+#'     )
 #' )
 #' spe <- tweedspot(
 #'     spe,
@@ -208,29 +212,30 @@
 #' )
 #' SummarizedExperiment::rowData(spe)[, c("tweedspot_stat", "tweedspot_pval")]
 #' @export
-tweedspot <- function(input,
-                      assay_name = "counts",
-                      covariates = NULL,
-                      two_part = FALSE,
-                      family = "tw",
-                      tweedie_p = NULL,
-                      fit_method = "REML",
-                      use_bam = FALSE,
-                      bam_discrete = TRUE,
-                      bam_nthreads = 1L,
-                      smooth_k = NULL,
-                      size_factor_method = c("scran", "library_size", "spanorm"),
-                      spanorm_output = c("size_factor", "counts"),
-                      spanorm_args = list(),
-                      p_criterion = c("BIC", "AIC"),
-                      padj_method = "BY",
-                      group = NULL,
-                      min_group_size = 50,
-                      group_adjust = c("stagewise", "global", "per_group"),
-                      alpha = 0.05,
-                      seed = NULL,
-                      BPPARAM = BiocParallel::bpparam(),
-                      verbose = TRUE) {
+tweedspot <- function(
+        input,
+        assay_name = "counts",
+        covariates = NULL,
+        two_part = FALSE,
+        family = "tw",
+        tweedie_p = NULL,
+        fit_method = "REML",
+        use_bam = FALSE,
+        bam_discrete = TRUE,
+        bam_nthreads = 1L,
+        smooth_k = NULL,
+        size_factor_method = c("scran", "library_size", "spanorm"),
+        spanorm_output = c("size_factor", "counts"),
+        spanorm_args = list(),
+        p_criterion = c("BIC", "AIC"),
+        padj_method = "BY",
+        group = NULL,
+        min_group_size = 50,
+        group_adjust = c("stagewise", "global", "per_group"),
+        alpha = 0.05,
+        seed = NULL,
+        BPPARAM = BiocParallel::bpparam(),
+        verbose = TRUE) {
     size_factor_method <- match.arg(size_factor_method)
     spanorm_output <- match.arg(spanorm_output)
     p_criterion <- match.arg(p_criterion)
@@ -308,17 +313,19 @@ tweedspot <- function(input,
         )
         if (!any(res$tested)) {
             stop(
-                "No feature could be tested in any group. Check `min_group_size`, ",
-                "`smooth_k`, and filtering thresholds."
+                "No feature could be tested in any group. Check ",
+                "`min_group_size`, `smooth_k`, and filtering thresholds."
             )
         }
         res <- tweedspot_group_adjust(res, group_adjust, padj_method, alpha)
-        input <- tweedspot_store_group_results(input, res, group, group_adjust, alpha)
+        input <- tweedspot_store_group_results(input, res, group, group_adjust,
+            alpha)
         n_fitted <- sum(res$tested)
     }
     if (!is.null(fit_input$spanorm_fit)) {
         S4Vectors::metadata(input)$SpaNorm <- fit_input$spanorm_fit
-        S4Vectors::metadata(input)$SpaNorm_fingerprint <- fit_input$spanorm_fingerprint
+        S4Vectors::metadata(input)$SpaNorm_fingerprint <-
+            fit_input$spanorm_fingerprint
     }
     # Record the model settings so plot_feature() and plot_top_features() can
     # refit each feature exactly as it was tested.
@@ -340,7 +347,8 @@ tweedspot <- function(input,
         min_group_size = min_group_size,
         group_adjust = group_adjust,
         seed = seed,
-        size_factors = if (is.matrix(fit_input$libsz)) NULL else fit_input$libsz,
+        size_factors =
+            if (is.matrix(fit_input$libsz)) NULL else fit_input$libsz,
         features = rownames(input),
         locations = colnames(input)
     )

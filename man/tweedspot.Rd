@@ -52,7 +52,7 @@ Ignored when \code{tweedie_p} is supplied.}
 
 \item{tweedie_p}{Tweedie variance power \eqn{p}, where
 \eqn{Var(Y) = \phi \mu^p}. If \code{NULL} (default), TweedSpot estimates
-\eqn{p \in (1, 2)} per gene with \code{\link[mgcv:Tweedie]{mgcv::tw()}}. Supported fixed values are
+\eqn{p \in (1, 2)} per gene with \code{\link[mgcv:tw]{mgcv::tw()}}. Supported fixed values are
 \code{0} for Gaussian, \code{1} for Poisson, values in \verb{(1, 2]} for fixed Tweedie
 (\code{2} is Gamma and requires strictly positive responses), and \code{3} for
 inverse Gaussian with strictly positive responses. All families use a log
@@ -118,8 +118,8 @@ Default \code{50}.}
 \code{"stagewise"} (default), \code{"global"}, or \code{"per_group"}. See Details.}
 
 \item{alpha}{Target significance level for group results: used by the
-stage-wise adjustment and to summarise \code{rowData(input)$tweedspot_group_sig}.
-Default \code{0.05}.}
+stage-wise adjustment and to summarise
+\code{rowData(input)$tweedspot_group_sig}. Default \code{0.05}.}
 
 \item{seed}{Optional whole number. When given, the random-number generator
 is seeded with it for the duration of the call (and restored afterwards),
@@ -127,8 +127,8 @@ so steps that use random numbers, such as SpaNorm's subsampling of
 locations, give identical results on every run. The seed is stored and
 reused by \code{\link[=plot_feature]{plot_feature()}} and \code{\link[=plot_top_features]{plot_top_features()}}. Default \code{NULL}.}
 
-\item{BPPARAM}{A \link[BiocParallel:BiocParallelParam-class]{BiocParallel::BiocParallelParam} object controlling
-parallelization across genes. Default \code{\link[BiocParallel:register]{BiocParallel::bpparam()}}, which
+\item{BPPARAM}{A \link[BiocParallel:BiocParallelParam]{BiocParallel::BiocParallelParam} object controlling
+parallelization across genes. Default \code{\link[BiocParallel:bpparam]{BiocParallel::bpparam()}}, which
 uses the currently registered BiocParallel backend.}
 
 \item{verbose}{Logical; if \code{TRUE}, print lightweight progress messages before
@@ -138,7 +138,7 @@ and after gene-wise model fitting. Default \code{TRUE}.}
 The input \code{SpatialExperiment} with per-gene statistic, p-value,
 adjusted p-value, smooth effective degrees of freedom, deviance
 explained, fitted variance power (\code{tweedspot_p}), and the corresponding
-family (\code{tweedspot_family}) written to \code{\link[SummarizedExperiment:SummarizedExperiment-class]{SummarizedExperiment::rowData()}}.
+family (\code{tweedspot_family}) written to \code{\link[SummarizedExperiment:rowData]{SummarizedExperiment::rowData()}}.
 The model settings are stored in \code{S4Vectors::metadata(input)$tweedspot}
 and reused by \code{\link[=plot_feature]{plot_feature()}} and \code{\link[=plot_top_features]{plot_top_features()}}.
 }
@@ -187,14 +187,14 @@ log link, spatial smooth, covariates, and offset, and estimates its own
 dispersion, so they differ only in the variance function. Poisson
 (\eqn{p = 1}) is not a candidate: its dispersion is fixed at 1, and choosing
 it on the same fit that is tested inflates false positives for genes whose
-noise happens to look spatial. It remains available as \code{tweedie_p = 1}. Each candidate is scored by
+noise happens to look spatial. It remains available as \code{tweedie_p = 1}. Each
+candidate is scored by
 \deqn{\mathrm{BIC} = -2\ell + \log(n)\,\mathrm{df}}
-(or \eqn{\mathrm{AIC} = -2\ell + 2\,\mathrm{df}} with
-\code{p_criterion = "AIC"}), where \eqn{\ell} is the maximized
-log-likelihood and df the effective degrees of freedom from
-\code{\link[mgcv:logLik.gam]{mgcv::logLik.gam()}}: smooth EDF, plus one for an estimated scale, plus one
-for an estimated Tweedie power. The candidate with the smallest value is used
-for the spatial test, and its power is reported in
+(or \eqn{\mathrm{AIC} = -2\ell + 2\,\mathrm{df}} with \code{p_criterion = "AIC"}),
+where \eqn{\ell} is the maximized log-likelihood and df the effective degrees
+of freedom from \code{\link[mgcv:logLik.gam]{mgcv::logLik.gam()}}: smooth EDF, plus one for an estimated
+scale, plus one for an estimated Tweedie power. The candidate with the
+smallest value is used for the spatial test, and its power is reported in
 \code{rowData(input)$tweedspot_p} and \code{rowData(input)$tweedspot_family}. For
 integer data the estimated Tweedie power is restricted to \eqn{p \ge 1.1},
 because as \eqn{p \to 1} the Tweedie density concentrates on spikes at the
@@ -231,27 +231,31 @@ row per feature and group, is stored in
 }
 \examples{
 counts <- matrix(
-  c(0, 1, 2, 3, 4, 5, 5, 4, 5, 4, 3, 2),
-  nrow = 2,
-  byrow = TRUE
+    c(0, 1, 2, 3, 4, 5, 5, 4, 5, 4, 3, 2),
+    nrow = 2,
+    byrow = TRUE
 )
 rownames(counts) <- c("gene1", "gene2")
 colnames(counts) <- paste0("spot", seq_len(ncol(counts)))
 spe <- SpatialExperiment::SpatialExperiment(
-  assays = list(counts = counts),
-  rowData = S4Vectors::DataFrame(
-    gene_id = rownames(counts),
-    gene_name = rownames(counts)
-  ),
-  colData = S4Vectors::DataFrame(batch = rep(c("A", "B"), length.out = ncol(counts))),
-  spatialCoords = cbind(x = seq_len(ncol(counts)), y = seq_len(ncol(counts)))
+    assays = list(counts = counts),
+    rowData = S4Vectors::DataFrame(
+        gene_id = rownames(counts),
+        gene_name = rownames(counts)
+    ),
+    colData = S4Vectors::DataFrame(
+        batch = rep(c("A", "B"), length.out = ncol(counts))
+    ),
+    spatialCoords = cbind(
+        x = seq_len(ncol(counts)), y = seq_len(ncol(counts))
+    )
 )
 spe <- tweedspot(
-  spe,
-  family = "poisson",
-  smooth_k = 4,
-  size_factor_method = "library_size",
-  BPPARAM = BiocParallel::SerialParam()
+    spe,
+    family = "poisson",
+    smooth_k = 4,
+    size_factor_method = "library_size",
+    BPPARAM = BiocParallel::SerialParam()
 )
 SummarizedExperiment::rowData(spe)[, c("tweedspot_stat", "tweedspot_pval")]
 }

@@ -19,7 +19,8 @@ storage_counts <- function() {
     counts
 }
 
-test_that("sparse and DelayedArray assays give the same results as dense ones", {
+test_that("sparse and DelayedArray assays give the same results as dense ones",
+    {
     skip_if_not_installed("Matrix")
     skip_if_not_installed("DelayedArray")
     counts <- storage_counts()
@@ -31,8 +32,10 @@ test_that("sparse and DelayedArray assays give the same results as dense ones", 
         ))$tweedspot_pval
     }
     dense <- run(counts)
-    expect_equal(run(methods::as(counts, "CsparseMatrix")), dense, tolerance = 1e-8)
-    expect_equal(run(DelayedArray::DelayedArray(counts)), dense, tolerance = 1e-8)
+    expect_equal(run(methods::as(counts, "CsparseMatrix")), dense,
+        tolerance = 1e-8)
+    expect_equal(run(DelayedArray::DelayedArray(counts)), dense,
+        tolerance = 1e-8)
 
     flt <- function(assay) {
         rownames(filter_features(storage_spe(assay),
@@ -49,25 +52,29 @@ test_that("sparse-safe helpers agree with their dense versions", {
     counts <- storage_counts()
     sp <- methods::as(counts, "CsparseMatrix")
     expect_equal(tweedspot_row_vars(sp), unname(apply(counts, 1, stats::var)))
-    expect_equal(tweedspot_row_vars(counts), unname(apply(counts, 1, stats::var)))
+    expect_equal(tweedspot_row_vars(counts),
+        unname(apply(counts, 1, stats::var)))
     expect_true(tweedspot_is_integer_valued(sp))
     expect_false(tweedspot_is_integer_valued(sp * 0.5 + 0.25))
     skip_if_not_installed("DelayedArray")
     expect_true(tweedspot_is_integer_valued(DelayedArray::DelayedArray(counts)))
-    expect_false(tweedspot_is_integer_valued(DelayedArray::DelayedArray(counts + 0.5)))
+    expect_false(
+        tweedspot_is_integer_valued(DelayedArray::DelayedArray(counts + 0.5)))
 })
 
 test_that("missing values in the assay are rejected clearly", {
     counts <- storage_counts()
     counts[1, 1] <- NA
     expect_error(filter_features(storage_spe(counts)), "missing values")
-    expect_error(tweedspot(storage_spe(counts), verbose = FALSE), "missing values")
+    expect_error(tweedspot(storage_spe(counts), verbose = FALSE),
+        "missing values")
 })
 
 test_that("coordinates share one scale, so the tissue's shape is kept", {
     spe <- SpatialExperiment::SpatialExperiment(
         assays = list(counts = matrix(1, 2, 60)),
-        spatialCoords = cbind(x = rep(seq(0, 58, by = 2), 2), y = rep(c(0, 6), each = 30))
+        spatialCoords =
+            cbind(x = rep(seq(0, 58, by = 2), 2), y = rep(c(0, 6), each = 30))
     )
     xy <- tweedspot_model_coords(spe)
     raw <- SpatialExperiment::spatialCoords(spe)
@@ -81,18 +88,21 @@ test_that("coordinates share one scale, so the tissue's shape is kept", {
 test_that("coordinate problems give clear messages", {
     mk <- function(coords) {
         SpatialExperiment::SpatialExperiment(
-            assays = list(counts = matrix(1, 1, nrow(coords))), spatialCoords = coords
+            assays = list(counts = matrix(1, 1, nrow(coords))),
+            spatialCoords = coords
         )
     }
     expect_warning(
-        tweedspot_model_coords(mk(cbind(x = 1:6, y = c(1, 3, 2, 5, 4, 6), z = 1))),
+        tweedspot_model_coords(
+            mk(cbind(x = 1:6, y = c(1, 3, 2, 5, 4, 6), z = 1))),
         "uses the first two"
     )
     expect_error(
         tweedspot_model_coords(mk(cbind(x = c(1:5, NA), y = 1:6))),
         "missing spatial coordinates"
     )
-    expect_error(tweedspot_model_coords(mk(cbind(x = 1:6, y = rep(2, 6)))), "is constant")
+    expect_error(tweedspot_model_coords(mk(cbind(x = 1:6, y = rep(2, 6)))),
+        "is constant")
 })
 
 # ---- smaller input and output fixes -----------------------------------------
@@ -121,7 +131,8 @@ test_that("covariate names with spaces or brackets can be used", {
 
 test_that("offset terms survive when a group drops a constant covariate", {
     cov <- list(
-        data = data.frame(batch = factor(c("a", "a", "b", "b")), area = c(1, 2, 3, 4)),
+        data = data.frame(batch = factor(c("a", "a", "b", "b")),
+            area = c(1, 2, 3, 4)),
         terms = "batch + offset(log(area))"
     )
     sub <- tweedspot_subset_covariates(cov, 1:2, "g")
@@ -151,8 +162,10 @@ test_that("plot files from cleaned names cannot collide", {
         BPPARAM = BiocParallel::SerialParam(), verbose = FALSE
     )
     dir <- tempfile("collide")
-    f1 <- attr(plot_feature(spe, 1, output_dir = dir, formats = "png", dpi = 50), "files")
-    f2 <- attr(plot_feature(spe, 2, output_dir = dir, formats = "png", dpi = 50), "files")
+    f1 <- attr(plot_feature(spe, 1, output_dir = dir, formats = "png",
+        dpi = 50), "files")
+    f2 <- attr(plot_feature(spe, 2, output_dir = dir, formats = "png",
+        dpi = 50), "files")
     expect_identical(basename(f1), "A_B_row1_tweedspot.png")
     expect_identical(basename(f2), "A_B_tweedspot.png")
     expect_message(
@@ -176,7 +189,8 @@ test_that("plot refits use the size factors and seed of the run", {
     expect_identical(settings$size_factors, stored$size_factors)
     expect_identical(settings$seed, 7)
     # Overriding the normalization uses the new choice instead.
-    expect_null(tweedspot_plot_settings(spe, list(size_factor_method = "scran"))$size_factors)
+    expect_null(tweedspot_plot_settings(spe,
+        list(size_factor_method = "scran"))$size_factors)
 })
 
 test_that("integer group labels can be selected as numbers", {

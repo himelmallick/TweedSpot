@@ -84,8 +84,10 @@ test_that("tweedspot supports gaussian and fixed Tweedie p mappings", {
         verbose = FALSE
     ))
 
-    expect_true("tweedspot_pval" %in% colnames(SummarizedExperiment::rowData(gaussian_fit)))
-    expect_true("tweedspot_pval" %in% colnames(SummarizedExperiment::rowData(fixed_tweedie_fit)))
+    expect_true("tweedspot_pval" %in%
+        colnames(SummarizedExperiment::rowData(gaussian_fit)))
+    expect_true("tweedspot_pval" %in%
+        colnames(SummarizedExperiment::rowData(fixed_tweedie_fit)))
 })
 
 test_that("tweedspot errors on non-positive library sizes", {

@@ -6,9 +6,11 @@ export(plot_feature)
 export(plot_top_features)
 export(top_spatial_genes)
 export(tweedspot)
-importFrom(MatrixGenerics,colMeans)
-importFrom(MatrixGenerics,colSums)
-importFrom(MatrixGenerics,rowMeans)
-importFrom(MatrixGenerics,rowSums)
+importFrom(MatrixGenerics,
+  colMeans,
+  colSums,
+  rowMeans,
+  rowSums
+)
 importFrom(S4Vectors,DataFrame)
 importFrom(scran,computeSumFactors)

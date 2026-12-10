@@ -3,13 +3,15 @@ plot_spe <- function(fit = TRUE) {
     grid <- expand.grid(x = 1:10, y = 1:10)
     counts <- rbind(
         band = stats::rpois(100, ifelse(grid$y > 5, 12, 2)),
-        blob = stats::rpois(100, 2 + 10 * exp(-((grid$x - 3)^2 + (grid$y - 3)^2) / 5)),
+        blob = stats::rpois(100,
+            2 + 10 * exp(-((grid$x - 3)^2 + (grid$y - 3)^2) / 5)),
         flat = stats::rpois(100, 5)
     )
     colnames(counts) <- paste0("loc", seq_len(ncol(counts)))
     spe <- SpatialExperiment::SpatialExperiment(
         assays = list(counts = counts),
-        rowData = S4Vectors::DataFrame(feature_name = c("Band", "Blob", "Flat")),
+        rowData = S4Vectors::DataFrame(feature_name =
+            c("Band", "Blob", "Flat")),
         spatialCoords = as.matrix(grid)
     )
     if (fit) {
@@ -28,8 +30,10 @@ test_that("tweedspot() stores the settings that plotting reuses", {
     expect_identical(stored$size_factor_method, "library_size")
     settings <- tweedspot_plot_settings(spe)
     expect_identical(settings$smooth_k, 8)
-    expect_identical(tweedspot_plot_settings(spe, list(smooth_k = 5))$smooth_k, 5)
-    expect_error(tweedspot_plot_settings(spe, list(bogus = 1)), "Unknown model setting")
+    expect_identical(tweedspot_plot_settings(spe, list(smooth_k = 5))$smooth_k,
+        5)
+    expect_error(tweedspot_plot_settings(spe, list(bogus = 1)),
+        "Unknown model setting")
 })
 
 test_that("plot_feature draws three panels from the stored model", {
@@ -67,8 +71,10 @@ test_that("plot_feature validates its inputs", {
     expect_error(plot_feature(spe, "missing"), "was not found")
     expect_error(plot_feature(spe, "band", point_size = -1), "point_size")
     expect_error(plot_feature(spe, "band", formats = "jpg"), "formats")
-    expect_error(plot_feature(spe, "band", output_dir = c("a", "b")), "output_dir")
-    expect_error(plot_feature(spe, "band", smooth_kk = 5), "Unknown model setting")
+    expect_error(plot_feature(spe, "band", output_dir = c("a", "b")),
+        "output_dir")
+    expect_error(plot_feature(spe, "band", smooth_kk = 5),
+        "Unknown model setting")
 })
 
 test_that("plot_feature saves to a new output directory", {
@@ -76,10 +82,12 @@ test_that("plot_feature saves to a new output directory", {
     skip_if_not_installed("patchwork")
     spe <- plot_spe()
     dir <- file.path(tempfile("tweedspot-plots"), "nested")
-    p <- plot_feature(spe, "band", output_dir = dir, formats = c("pdf", "png"), dpi = 72)
+    p <- plot_feature(spe, "band", output_dir = dir, formats = c("pdf", "png"),
+        dpi = 72)
     files <- attr(p, "files")
     expect_true(dir.exists(dir))
-    expect_identical(basename(files), c("band_tweedspot.pdf", "band_tweedspot.png"))
+    expect_identical(basename(files),
+        c("band_tweedspot.pdf", "band_tweedspot.png"))
     expect_true(all(file.exists(files) & file.size(files) > 0))
     unlink(dirname(dir), recursive = TRUE)
 })
@@ -92,13 +100,16 @@ test_that("plot_top_features honours n_top, features, labels and title", {
     p2 <- plot_top_features(spe, n_top = 2)
     expect_s3_class(p2, "ggplot")
     expect_length(panels(p2), 2L)
-    expect_match(panels(p2)[1], "^(Band \\(band\\)|Blob \\(blob\\))\\nadj\\. p (<|=) .*% deviance$")
+    expect_match(panels(p2)[1],
+        "^(Band \\(band\\)|Blob \\(blob\\))\\nadj\\. p (<|=) .*% deviance$")
 
-    p_sel <- plot_top_features(spe, features = c("flat", "Band"), label_stats = FALSE)
+    p_sel <- plot_top_features(spe, features = c("flat", "Band"),
+        label_stats = FALSE)
     expect_identical(panels(p_sel), c("Flat (flat)", "Band (band)"))
 
     expect_null(p2$labels$title)
-    expect_identical(plot_top_features(spe, n_top = 1, title = "SVFs")$labels$title, "SVFs")
+    expect_identical(
+        plot_top_features(spe, n_top = 1, title = "SVFs")$labels$title, "SVFs")
     expect_message(p_all <- plot_top_features(spe, n_top = 10), "Only 3")
     expect_length(panels(p_all), 3L)
 })
@@ -108,21 +119,25 @@ test_that("plot_top_features ranks by adjusted p-value", {
     rd <- SummarizedExperiment::rowData(spe)
     rd$tweedspot_padj <- c(0.5, 0.01, 0.2)
     SummarizedExperiment::rowData(spe) <- rd
-    expect_identical(tweedspot_top_features_ordinary(spe, 3, NULL)$index, c(2L, 3L, 1L))
+    expect_identical(tweedspot_top_features_ordinary(spe, 3, NULL)$index,
+        c(2L, 3L, 1L))
     rd$tweedspot_padj[2] <- NA
     SummarizedExperiment::rowData(spe) <- rd
-    expect_identical(tweedspot_top_features_ordinary(spe, 3, NULL)$index, c(3L, 1L))
+    expect_identical(tweedspot_top_features_ordinary(spe, 3, NULL)$index,
+        c(3L, 1L))
 })
 
 test_that("plot_top_features validates inputs and saves files", {
     skip_if_not_installed("ggplot2")
     spe <- plot_spe()
-    expect_error(plot_top_features(plot_spe(fit = FALSE)), "run `tweedspot\\(\\)` first")
+    expect_error(plot_top_features(plot_spe(fit = FALSE)),
+        "run `tweedspot\\(\\)` first")
     expect_error(plot_top_features(spe, n_top = 1.5), "whole number")
     expect_error(plot_top_features(spe, n_top = 0), "n_top")
     expect_error(plot_top_features(spe, title = 1), "title")
     dir <- tempfile("tweedspot-top")
-    p <- plot_top_features(spe, n_top = 2, output_dir = dir, formats = "png", dpi = 72)
+    p <- plot_top_features(spe, n_top = 2, output_dir = dir, formats = "png",
+        dpi = 72)
     expect_identical(basename(attr(p, "files")), "tweedspot_top_features.png")
     expect_true(file.exists(attr(p, "files")))
     unlink(dir, recursive = TRUE)

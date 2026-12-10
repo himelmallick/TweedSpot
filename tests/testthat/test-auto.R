@@ -3,7 +3,8 @@
 
 auto_frame <- function(family, seed = 1) {
     set.seed(seed)
-    grid <- expand.grid(x = seq(-1, 1, length.out = 20), y = seq(-1, 1, length.out = 20))
+    grid <- expand.grid(x = seq(-1, 1, length.out = 20),
+        y = seq(-1, 1, length.out = 20))
     n <- nrow(grid)
     mu <- exp(log(10) + 0.6 * sin(2 * grid$x) + 0.4 * grid$y)
     expr <- switch(family,
@@ -28,7 +29,8 @@ auto_frame <- function(family, seed = 1) {
             scale <- phi * (p - 1) * mu^(p - 1)
             N <- stats::rpois(n, lam)
             vapply(seq_len(n), function(i) {
-                if (N[i] == 0) 0 else sum(stats::rgamma(N[i], shape = shape, scale = scale[i]))
+                if (N[i] == 0) 0 else sum(
+                    stats::rgamma(N[i], shape = shape, scale = scale[i]))
             }, numeric(1))
         }
     )
@@ -41,7 +43,8 @@ auto_spe <- function(counts) {
     side <- sqrt(ncol(counts))
     SpatialExperiment::SpatialExperiment(
         assays = list(counts = counts),
-        spatialCoords = as.matrix(expand.grid(x = seq_len(side), y = seq_len(side)))
+        spatialCoords =
+            as.matrix(expand.grid(x = seq_len(side), y = seq_len(side)))
     )
 }
 
@@ -66,7 +69,8 @@ test_that("fixed variance powers map to log-link families", {
     expect_match(tweedspot_resolve_family("tw", 1.5)$family, "^Tweedie")
     expect_error(tweedspot_resolve_family("tw", 2, Y = y), "strictly positive")
     expect_error(tweedspot_resolve_family("tw", 3, Y = y), "strictly positive")
-    expect_identical(tweedspot_resolve_family("tw", 3, Y = y + 1)$family, "inverse.gaussian")
+    expect_identical(tweedspot_resolve_family("tw", 3, Y = y + 1)$family,
+        "inverse.gaussian")
 })
 
 test_that("candidate set depends on zeros and integer support", {
@@ -97,7 +101,8 @@ test_that("every candidate shares the log link", {
 
 test_that("information criteria match mgcv's log-likelihood and df", {
     d <- auto_frame("nb")
-    fit <- mgcv::gam(auto_formula, family = tweedspot_tw(), data = d, method = "REML")
+    fit <- mgcv::gam(auto_formula, family = tweedspot_tw(), data = d,
+        method = "REML")
     ll <- stats::logLik(fit)
     expect_equal(
         tweedspot_information_criterion(fit, "BIC"),
@@ -109,7 +114,8 @@ test_that("information criteria match mgcv's log-likelihood and df", {
         family = mgcv::Tweedie(1.5, link = "log"),
         data = d, method = "REML"
     )
-    expect_gt(attr(ll, "df") - sum(fit$edf), attr(stats::logLik(fit_fixed), "df") - sum(fit_fixed$edf))
+    expect_gt(attr(ll, "df") - sum(fit$edf),
+        attr(stats::logLik(fit_fixed), "df") - sum(fit_fixed$edf))
 })
 
 test_that("auto keeps the candidate with the smallest criterion", {
@@ -132,19 +138,22 @@ test_that("auto recovers the generating family", {
     for (fam in names(expected)) {
         for (seed in 1:2) {
             sel <- attr(fit_auto(auto_frame(fam, seed)), "tweedspot_selected")
-            expect_identical(sel, expected[[fam]], info = paste(fam, "seed", seed))
+            expect_identical(sel, expected[[fam]],
+                info = paste(fam, "seed", seed))
         }
     }
 })
 
-test_that("auto never selects Poisson and keeps Tweedie at p >= 1.1 on counts", {
+test_that("auto never selects Poisson and keeps Tweedie at p >= 1.1 on counts",
+    {
     # Poisson counts are represented by Tweedie at the lower bound. Without the
     # p >= 1.1 bound, Tweedie with p = 1.01 spikes at the integers (seeds 2, 4,
     # 5 and 6), which inflates its likelihood and the spatial test.
     for (seed in c(2, 4, 5, 6)) {
         fit <- fit_auto(auto_frame("poisson", seed))
         expect_false("poisson" %in% names(attr(fit, "tweedspot_ic")))
-        expect_identical(attr(fit, "tweedspot_selected"), "tweedie", info = paste("seed", seed))
+        expect_identical(attr(fit, "tweedspot_selected"), "tweedie",
+            info = paste("seed", seed))
         expect_gte(tweedspot_family_power(fit), tweedspot_auto_min_p() - 1e-8)
     }
 })
@@ -153,7 +162,8 @@ test_that("auto is calibrated on null counts with little overdispersion", {
     # These are the genes on which a Poisson candidate used to be selected and
     # then falsely called spatially variable.
     set.seed(31)
-    grid <- expand.grid(x = seq(-1, 1, length.out = 20), y = seq(-1, 1, length.out = 20))
+    grid <- expand.grid(x = seq(-1, 1, length.out = 20),
+        y = seq(-1, 1, length.out = 20))
     pvals <- vapply(1:60, function(i) {
         d <- data.frame(
             expr = stats::rnbinom(400,
@@ -171,13 +181,15 @@ test_that("estimated Tweedie power is reported and close to the truth", {
     fit <- fit_auto(auto_frame("tweedie"))
     expect_identical(attr(fit, "tweedspot_selected"), "tweedie")
     expect_equal(tweedspot_family_power(fit), 1.5, tolerance = 0.1)
-    expect_gte(tweedspot_family_power(fit_auto(auto_frame("nb"))), tweedspot_auto_min_p())
+    expect_gte(tweedspot_family_power(fit_auto(auto_frame("nb"))),
+        tweedspot_auto_min_p())
 })
 
 test_that("tweedspot_family_power maps each family to its power", {
     d <- auto_frame("gamma")
     pw <- function(fam) {
-        tweedspot_family_power(mgcv::gam(auto_formula, family = fam, data = d, method = "REML"))
+        tweedspot_family_power(
+            mgcv::gam(auto_formula, family = fam, data = d, method = "REML"))
     }
     expect_identical(pw(stats::gaussian(link = "log")), 0)
     expect_identical(pw(stats::Gamma(link = "log")), 2)
@@ -214,10 +226,12 @@ test_that("tweedspot() with tweedie_p = 'auto' reports the chosen power per gene
         expect_true(any(ok))
         expect_true(all(rd$tweedspot_family[ok] %in%
             c("gaussian", "tweedie", "gamma", "inverse_gaussian")))
-        expect_identical(rd$tweedspot_family[ok], tweedspot_power_label(rd$tweedspot_p[ok]))
+        expect_identical(rd$tweedspot_family[ok],
+            tweedspot_power_label(rd$tweedspot_p[ok]))
     }
     expect_error(
-        tweedspot(spe, tweedie_p = "auto", p_criterion = "DIC", verbose = FALSE),
+        tweedspot(spe, tweedie_p = "auto", p_criterion = "DIC",
+            verbose = FALSE),
         "should be one of"
     )
 })

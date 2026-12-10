@@ -67,20 +67,21 @@
 #'     plot_feature(spe, "band")
 #' }
 #' @export
-plot_feature <- function(input,
-                         feature,
-                         group = NULL,
-                         transform = c("log1p", "none"),
-                         flip_y = TRUE,
-                         point_size = NULL,
-                         base_size = 8,
-                         base_family = "",
-                         output_dir = NULL,
-                         formats = "pdf",
-                         width = 7.2,
-                         height = 2.9,
-                         dpi = 300,
-                         ...) {
+plot_feature <- function(
+        input,
+        feature,
+        group = NULL,
+        transform = c("log1p", "none"),
+        flip_y = TRUE,
+        point_size = NULL,
+        base_size = 8,
+        base_family = "",
+        output_dir = NULL,
+        formats = "pdf",
+        width = 7.2,
+        height = 2.9,
+        dpi = 300,
+        ...) {
     stopifnot(methods::is(input, "SpatialExperiment"))
     tweedspot_plot_require(c("ggplot2", "patchwork"), "plot_feature")
     transform <- match.arg(transform)
@@ -97,13 +98,15 @@ plot_feature <- function(input,
         coords <- coords[locations, , drop = FALSE]
     }
     if (is.null(point_size)) {
-        point_size <- tweedspot_auto_point_size(coords, width / 3 - 0.15, height - 1.0)
+        point_size <-
+            tweedspot_auto_point_size(coords, width / 3 - 0.15, height - 1.0)
     }
     disp <- if (identical(transform, "log1p")) log1p else identity
     observed <- disp(fitted$observed)
     fit <- disp(fitted$fitted)
     upper <- stats::quantile(c(observed, fit), 0.995, names = FALSE)
-    lim_expr <- c(min(0, observed, fit), if (upper > 0) upper else max(c(observed, fit), 1))
+    lim_expr <- c(min(0, observed, fit),
+        if (upper > 0) upper else max(c(observed, fit), 1))
     lim_eff <- max(abs(fitted$effect), 1e-8) * c(-1, 1)
     expr_title <- if (identical(transform, "log1p")) {
         "Normalized signal, log(1 + x)"
@@ -113,7 +116,8 @@ plot_feature <- function(input,
 
     panel <- function(value, title, scale) {
         df <- data.frame(x = coords[, 1], y = coords[, 2], value = value)
-        tweedspot_spatial_panel(df, scale, point_size, flip_y, base_size, base_family) +
+        tweedspot_spatial_panel(df, scale, point_size, flip_y, base_size,
+            base_family) +
             ggplot2::labs(title = title)
     }
     p_obs <- panel(
@@ -134,7 +138,8 @@ plot_feature <- function(input,
     out <- patchwork::wrap_plots(p_obs, p_fit, p_eff, nrow = 1L) +
         patchwork::plot_layout(guides = "collect") +
         patchwork::plot_annotation(
-            title = if (is.null(group)) info$label else paste0(info$label, " in ", group),
+            title = if (is.null(group)) info$label else paste0(info$label,
+                " in ", group),
             theme = tweedspot_pub_theme(base_size, base_family) +
                 ggplot2::theme(plot.title = ggplot2::element_text(
                     size = base_size * 1.35, face = "bold", hjust = 0,
@@ -148,11 +153,13 @@ plot_feature <- function(input,
         )
 
     if (!is.null(output_dir)) {
-        raw_name <- if (is.null(rownames(input))) paste0("feature", info$index) else rownames(input)[info$index]
+        raw_name <- if (is.null(rownames(input))) paste0("feature",
+            info$index) else rownames(input)[info$index]
         stem <- tweedspot_file_stem(raw_name)
         if (!identical(stem, raw_name)) {
-            # The name had to be cleaned for a file name; add the row number so two
-            # features (for example "A/B" and "A_B") can never overwrite each other.
+            # The name had to be cleaned for a file name; add the row number so
+            # two features (for example "A/B" and "A_B") can never overwrite
+            # each other.
             stem <- paste0(stem, "_row", info$index)
         }
         if (!is.null(group)) {
@@ -203,7 +210,9 @@ plot_feature <- function(input,
 #'     grid <- expand.grid(x = 1:12, y = 1:12)
 #'     counts <- rbind(
 #'         band = stats::rpois(144, ifelse(grid$y > 6, 12, 2)),
-#'         spot = stats::rpois(144, 2 + 10 * exp(-((grid$x - 4)^2 + (grid$y - 4)^2) / 6)),
+#'         spot = stats::rpois(
+#'             144, 2 + 10 * exp(-((grid$x - 4)^2 + (grid$y - 4)^2) / 6)
+#'         ),
 #'         flat = stats::rpois(144, 5)
 #'     )
 #'     colnames(counts) <- paste0("spot", seq_len(ncol(counts)))
@@ -218,23 +227,24 @@ plot_feature <- function(input,
 #'     plot_top_features(spe, n_top = 2)
 #' }
 #' @export
-plot_top_features <- function(input,
-                              n_top = 6,
-                              features = NULL,
-                              group = NULL,
-                              ncol = NULL,
-                              label_stats = TRUE,
-                              title = NULL,
-                              flip_y = TRUE,
-                              point_size = NULL,
-                              base_size = 8,
-                              base_family = "",
-                              output_dir = NULL,
-                              formats = "pdf",
-                              width = 7.2,
-                              height = NULL,
-                              dpi = 300,
-                              ...) {
+plot_top_features <- function(
+        input,
+        n_top = 6,
+        features = NULL,
+        group = NULL,
+        ncol = NULL,
+        label_stats = TRUE,
+        title = NULL,
+        flip_y = TRUE,
+        point_size = NULL,
+        base_size = 8,
+        base_family = "",
+        output_dir = NULL,
+        formats = "pdf",
+        width = 7.2,
+        height = NULL,
+        dpi = 300,
+        ...) {
     stopifnot(methods::is(input, "SpatialExperiment"))
     tweedspot_plot_require("ggplot2", "plot_top_features")
     tweedspot_check_flag(label_stats, "label_stats")
@@ -301,7 +311,8 @@ plot_top_features <- function(input,
 
     out <- tweedspot_spatial_panel(
         df,
-        tweedspot_scale_diverging("log2 fold change vs. feature mean", c(-cap, cap)),
+        tweedspot_scale_diverging("log2 fold change vs. feature mean",
+            c(-cap, cap)),
         point_size, flip_y, base_size, base_family
     ) +
         ggplot2::facet_wrap(~panel, ncol = ncol) +
@@ -329,7 +340,8 @@ plot_top_features <- function(input,
         if (!is.null(group)) {
             stem <- paste0(stem, "_", tweedspot_file_stem(group))
         }
-        files <- tweedspot_save_plot(out, output_dir, stem, formats, width, height, dpi)
+        files <- tweedspot_save_plot(out, output_dir, stem, formats, width,
+            height, dpi)
         attr(out, "files") <- files
     }
     out
@@ -353,9 +365,11 @@ tweedspot_seq_colours <- function() {
 
 tweedspot_div_colours <- function() {
     c(
-        "#375788", "#007FA8", "#00A5B3", "#48C2B4", "#A0DDC2", # Mako: below average
+        "#375788", "#007FA8", "#00A5B3", "#48C2B4",
+        "#A0DDC2", # Mako: below average
         "#F6F6F6", # neutral midpoint
-        "#F1B889", "#ED8353", "#E6464B", "#C30E62", "#970064" # Rocket: above average
+        "#F1B889", "#ED8353", "#E6464B", "#C30E62",
+        "#970064" # Rocket: above average
     )
 }
 
@@ -371,7 +385,9 @@ tweedspot_plot_require <- function(pkgs, fun) {
     }
 }
 
-tweedspot_plot_check_args <- function(flip_y, point_size, base_size, width, height, dpi) {
+tweedspot_plot_check_args <- function(
+        flip_y, point_size, base_size, width,
+        height, dpi) {
     tweedspot_check_flag(flip_y, "flip_y")
     if (!is.null(point_size)) {
         tweedspot_check_scalar(point_size, "point_size", min_value = 0)
@@ -388,7 +404,8 @@ tweedspot_plot_formats <- function(formats) {
     allowed <- c("pdf", "png", "svg", "tiff")
     if (!is.character(formats) || !length(formats) ||
         !all(tolower(formats) %in% allowed)) {
-        stop("`formats` must be one or more of: ", paste(allowed, collapse = ", "), ".")
+        stop("`formats` must be one or more of: ",
+            paste(allowed, collapse = ", "), ".")
     }
     unique(tolower(formats))
 }
@@ -396,7 +413,8 @@ tweedspot_plot_formats <- function(formats) {
 tweedspot_plot_xy <- function(input) {
     coords <- SpatialExperiment::spatialCoords(input)
     if (ncol(coords) < 2L) {
-        stop("`input` must contain at least two spatial coordinates per location.")
+        stop("`input` must contain at least two spatial coordinates per ",
+            "location.")
     }
     coords[, seq_len(2), drop = FALSE]
 }
@@ -427,7 +445,8 @@ tweedspot_plot_settings <- function(input, overrides = list()) {
     }
     if (length(overrides)) {
         bad <- setdiff(names(overrides), names(settings))
-        if (is.null(names(overrides)) || any(!nzchar(names(overrides))) || length(bad)) {
+        if (is.null(names(overrides)) || any(!nzchar(names(overrides))) ||
+            length(bad)) {
             stop(
                 "Unknown model setting(s) in `...`: ",
                 paste(if (length(bad)) bad else "<unnamed>", collapse = ", "),
@@ -441,7 +460,8 @@ tweedspot_plot_settings <- function(input, overrides = list()) {
     # Reuse the size factors the run actually used, unless the normalization is
     # overridden here or the locations changed since the run.
     if (is.list(stored) && !is.null(stored$size_factors) &&
-        !any(c("size_factor_method", "assay_name", "spanorm_output") %in% names(overrides)) &&
+        !any(c("size_factor_method", "assay_name", "spanorm_output") %in%
+            names(overrides)) &&
         identical(colnames(input), stored$locations)) {
         settings$size_factors <- stored$size_factors
     }
@@ -474,12 +494,13 @@ tweedspot_plot_fits <- function(input, idx, settings, locations = NULL) {
         length(settings$size_factors) == length(fit_input$libsz)) {
         fit_input$libsz <- settings$size_factors
     }
-    # Resolve the family from the whole assay, exactly as tweedspot() did, so the
-    # refit uses the same Tweedie bounds as the test.
+    # Resolve the family from the whole assay, exactly as tweedspot() did, so
+    # the refit uses the same Tweedie bounds as the test.
     full_Y <- fit_input$Y
     if (!is.null(locations)) {
-        # Group results: size factors and coordinates come from all locations, as in
-        # tweedspot(group = ...); the model is fitted on the group's locations only.
+        # Group results: size factors and coordinates come from all locations,
+        # as in tweedspot(group = ...); the model is fitted on the group's
+        # locations only.
         fit_input$Y <- fit_input$Y[, locations, drop = FALSE]
         fit_input$coords <- fit_input$coords[locations, , drop = FALSE]
         fit_input$libsz <- if (is.matrix(fit_input$libsz)) {
@@ -487,7 +508,8 @@ tweedspot_plot_fits <- function(input, idx, settings, locations = NULL) {
         } else {
             fit_input$libsz[locations]
         }
-        fit_input$covariates <- tweedspot_subset_covariates(fit_input$covariates, locations, "plot")
+        fit_input$covariates <-
+            tweedspot_subset_covariates(fit_input$covariates, locations, "plot")
     }
     lapply(idx, function(i) {
         expr <- as.numeric(fit_input$Y[i, ])
@@ -495,7 +517,8 @@ tweedspot_plot_fits <- function(input, idx, settings, locations = NULL) {
         if (is.matrix(libsz)) {
             libsz <- as.numeric(libsz[i, ])
         }
-        family <- tweedspot_resolve_family(settings$family, settings$tweedie_p, Y = full_Y)
+        family <- tweedspot_resolve_family(settings$family, settings$tweedie_p,
+            Y = full_Y)
         fit <- tweedspot_fit_single_gene(
             expr = expr,
             coords = fit_input$coords,
@@ -531,20 +554,23 @@ tweedspot_plot_locations <- function(input, group) {
     run_group <- S4Vectors::metadata(input)$tweedspot$group
     if (is.null(run_group)) {
         if (!is.null(group)) {
-            stop("`group` applies only to results from `tweedspot(group = ...)`.")
+            stop("`group` applies only to results from `tweedspot(group = ",
+                "...)`.")
         }
         return(NULL)
     }
     labels <- tweedspot_group_labels(input, run_group)
     if (is.null(group)) {
         stop(
-            "This object holds group-specific results from `tweedspot(group = \"", run_group,
+            "This object holds group-specific results from `tweedspot(group = ",
+            "\"", run_group,
             "\")`. Choose the group to plot with `group =`, one of: ",
             paste(levels(labels), collapse = ", "), "."
         )
     }
     if (length(group) != 1L || !as.character(group) %in% levels(labels)) {
-        stop("`group` must be one of: ", paste(levels(labels), collapse = ", "), ".")
+        stop("`group` must be one of: ", paste(levels(labels), collapse = ", "),
+            ".")
     }
     which(labels == as.character(group))
 }
@@ -558,7 +584,8 @@ tweedspot_check_n_top <- function(n_top) {
 
 tweedspot_take_top <- function(ranked, n_top) {
     if (n_top > length(ranked)) {
-        message("Only ", length(ranked), " feature(s) have results; showing all of them.")
+        message("Only ", length(ranked),
+            " feature(s) have results; showing all of them.")
     }
     ranked[seq_len(min(as.integer(n_top), length(ranked)))]
 }
@@ -566,14 +593,17 @@ tweedspot_take_top <- function(ranked, n_top) {
 tweedspot_top_features_ordinary <- function(input, n_top, features) {
     rd <- SummarizedExperiment::rowData(input)
     if (!"tweedspot_padj" %in% colnames(rd)) {
-        stop("No TweedSpot results in `rowData(input)`; run `tweedspot()` first.")
+        stop("No TweedSpot results in `rowData(input)`; run `tweedspot()` ",
+            "first.")
     }
-    tweedspot_check_locations(input, S4Vectors::metadata(input)$tweedspot$locations)
+    tweedspot_check_locations(input,
+        S4Vectors::metadata(input)$tweedspot$locations)
     if (!is.null(features)) {
         if (!length(features)) {
             stop("`features` must contain at least one feature.")
         }
-        idx <- vapply(features, function(f) tweedspot_resolve_gene(input, f)$index, integer(1))
+        idx <- vapply(features,
+            function(f) tweedspot_resolve_gene(input, f)$index, integer(1))
     } else {
         tweedspot_check_n_top(n_top)
         ok <- which(!is.na(rd$tweedspot_padj))
@@ -582,20 +612,26 @@ tweedspot_top_features_ordinary <- function(input, n_top, features) {
         }
         stat <- rd$tweedspot_stat[ok]
         stat[is.na(stat)] <- -Inf
-        idx <- tweedspot_take_top(ok[order(rd$tweedspot_padj[ok], rd$tweedspot_pval[ok], -stat)], n_top)
+        idx <- tweedspot_take_top(
+            ok[order(rd$tweedspot_padj[ok], rd$tweedspot_pval[ok], -stat)],
+            n_top)
     }
-    list(index = unname(idx), padj = rd$tweedspot_padj[idx], dev_expl = rd$tweedspot_dev_expl[idx])
+    list(index = unname(idx), padj = rd$tweedspot_padj[idx],
+        dev_expl = rd$tweedspot_dev_expl[idx])
 }
 
 tweedspot_top_features_group <- function(input, group, n_top, features) {
-    tab <- get_tweedspot_results(input, group = as.character(group), sort_by = "padj")
+    tab <- get_tweedspot_results(input, group = as.character(group),
+        sort_by = "padj")
     if (!is.null(features)) {
         if (!length(features)) {
             stop("`features` must contain at least one feature.")
         }
-        idx <- vapply(features, function(f) tweedspot_resolve_gene(input, f)$index, integer(1))
+        idx <- vapply(features,
+            function(f) tweedspot_resolve_gene(input, f)$index, integer(1))
         row <- match(idx, tab$feature_index)
-        return(list(index = unname(idx), padj = tab$padj[row], dev_expl = tab$dev_expl[row]))
+        return(list(index = unname(idx), padj = tab$padj[row],
+            dev_expl = tab$dev_expl[row]))
     }
     tweedspot_check_n_top(n_top)
     tab <- tab[tab$tested & !is.na(tab$padj), , drop = FALSE]
@@ -603,7 +639,8 @@ tweedspot_top_features_group <- function(input, group, n_top, features) {
         stop("No feature was tested in group '", group, "'.")
     }
     rows <- tweedspot_take_top(seq_len(nrow(tab)), n_top)
-    list(index = tab$feature_index[rows], padj = tab$padj[rows], dev_expl = tab$dev_expl[rows])
+    list(index = tab$feature_index[rows], padj = tab$padj[rows],
+        dev_expl = tab$dev_expl[rows])
 }
 
 tweedspot_format_p <- function(p) {
@@ -627,7 +664,8 @@ tweedspot_auto_point_size <- function(coords, panel_w_in, panel_h_in) {
         return(2)
     }
     # Deterministic subsample so the user's random-number stream is untouched.
-    idx <- if (n > 1500L) unique(round(seq(1, n, length.out = 1500L))) else seq_len(n)
+    idx <- if (n >
+        1500L) unique(round(seq(1, n, length.out = 1500L))) else seq_len(n)
     sub <- coords[idx, , drop = FALSE]
     nn <- vapply(seq_len(nrow(sub)), function(j) {
         d <- sqrt((coords[, 1] - sub[j, 1])^2 + (coords[, 2] - sub[j, 2])^2)
@@ -636,7 +674,8 @@ tweedspot_auto_point_size <- function(coords, panel_w_in, panel_h_in) {
     spacing <- stats::median(nn[is.finite(nn)])
     xr <- max(diff(range(coords[, 1])), 1e-8)
     yr <- max(diff(range(coords[, 2])), 1e-8)
-    mm_per_unit <- min(max(panel_w_in, 0.3) / xr, max(panel_h_in, 0.3) / yr) * 25.4
+    mm_per_unit <-
+        min(max(panel_w_in, 0.3) / xr, max(panel_h_in, 0.3) / yr) * 25.4
     if (!is.finite(spacing) || spacing <= 0) {
         return(1)
     }
@@ -657,13 +696,17 @@ tweedspot_pub_theme <- function(base_size = 8, base_family = "") {
             ),
             plot.title.position = "panel",
             legend.position = "bottom",
-            legend.title = ggplot2::element_text(size = base_size * 0.95, colour = ink2),
-            legend.text = ggplot2::element_text(size = base_size * 0.9, colour = ink2),
+            legend.title =
+                ggplot2::element_text(size = base_size * 0.95, colour = ink2),
+            legend.text =
+                ggplot2::element_text(size = base_size * 0.9, colour = ink2),
             legend.key.height = ggplot2::unit(base_size * 0.55, "pt"),
-            # ggplot2 draws a colour bar five keys long: about 2 inches at base_size 8.
+            # ggplot2 draws a colour bar five keys long: about 2 inches at
+            # base_size 8.
             legend.key.width = ggplot2::unit(base_size * 3.6, "pt"),
             legend.margin = ggplot2::margin(t = base_size * 0.3),
-            plot.background = ggplot2::element_rect(fill = "white", colour = NA),
+            plot.background =
+                ggplot2::element_rect(fill = "white", colour = NA),
             plot.margin = ggplot2::margin(
                 base_size * 0.5, base_size * 0.5,
                 base_size * 0.5, base_size * 0.5
@@ -675,7 +718,8 @@ tweedspot_pub_theme <- function(base_size = 8, base_family = "") {
 # ggplot2 versions (the theme element was added in ggplot2 3.5.0).
 tweedspot_colourbar <- function() {
     if (utils::packageVersion("ggplot2") >= "3.5.0") {
-        ggplot2::guide_colourbar(theme = ggplot2::theme(legend.title.position = "top"))
+        ggplot2::guide_colourbar(theme =
+            ggplot2::theme(legend.title.position = "top"))
     } else {
         ggplot2::guide_colourbar(title.position = "top", title.hjust = 0)
     }
@@ -703,7 +747,8 @@ scales_squish <- function(x, range = c(0, 1), only.finite = TRUE) {
     x
 }
 
-tweedspot_spatial_panel <- function(df, scale, point_size, flip_y, base_size, base_family) {
+tweedspot_spatial_panel <- function(df, scale, point_size, flip_y, base_size,
+    base_family) {
     p <- ggplot2::ggplot(df, ggplot2::aes(x = x, y = y, colour = value)) +
         ggplot2::geom_point(size = point_size, shape = 16, stroke = 0) +
         ggplot2::coord_fixed() +
@@ -724,8 +769,10 @@ tweedspot_file_stem <- function(x) {
     if (!nzchar(x)) "feature" else x
 }
 
-tweedspot_save_plot <- function(plot, output_dir, stem, formats, width, height, dpi) {
-    if (!is.character(output_dir) || length(output_dir) != 1L || is.na(output_dir) ||
+tweedspot_save_plot <- function(plot, output_dir, stem, formats, width, height,
+    dpi) {
+    if (!is.character(output_dir) || length(output_dir) != 1L ||
+        is.na(output_dir) ||
         !nzchar(output_dir)) {
         stop("`output_dir` must be a single directory path.")
     }
@@ -736,18 +783,21 @@ tweedspot_save_plot <- function(plot, output_dir, stem, formats, width, height, 
         }
     }
     if ("svg" %in% formats && !requireNamespace("svglite", quietly = TRUE)) {
-        stop("Saving SVG files requires the `svglite` package: install.packages(\"svglite\").",
+        stop("Saving SVG files requires the `svglite` package: ",
+            "install.packages(\"svglite\").",
             call. = FALSE
         )
     }
     files <- file.path(output_dir, paste0(stem, ".", formats))
     existing <- file.exists(files)
     if (any(existing)) {
-        message("Overwriting existing file(s): ", paste(basename(files[existing]), collapse = ", "))
+        message("Overwriting existing file(s): ",
+            paste(basename(files[existing]), collapse = ", "))
     }
     for (j in seq_along(formats)) {
         device <- switch(formats[j],
-            pdf = if (capabilities("cairo")) grDevices::cairo_pdf else grDevices::pdf,
+            pdf = if (capabilities(
+                "cairo")) grDevices::cairo_pdf else grDevices::pdf,
             formats[j]
         )
         ggplot2::ggsave(files[j], plot,

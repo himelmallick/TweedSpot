@@ -19,7 +19,8 @@ spanorm_spe <- function(seed = 1) {
 # warnings are expected here and silenced so they do not mask real ones.
 quiet_spanorm <- function(expr) {
     withCallingHandlers(expr, warning = function(w) {
-        if (grepl("singular values|standard svd|did not converge", conditionMessage(w))) {
+        if (grepl("singular values|standard svd|did not converge",
+            conditionMessage(w))) {
             invokeRestart("muffleWarning")
         }
     })
@@ -97,14 +98,16 @@ test_that("a user-supplied adj.method is ignored with a warning", {
     skip_if_not_installed("SpaNorm")
     spe <- spanorm_cached_spe()
     quiet_spanorm(expect_warning(
-        tweedspot_run_spanorm(spe, spanorm_args = list(adj.method = "pearson"), seed = 1),
+        tweedspot_run_spanorm(spe, spanorm_args = list(adj.method = "pearson"),
+            seed = 1),
         "adj.method"
     ))
 })
 
 test_that("a cached SpaNorm fit is reused only for the same data, settings and seed", {
     spe <- spanorm_spe()
-    SummarizedExperiment::assay(spe, "other") <- SummarizedExperiment::assay(spe) + 1
+    SummarizedExperiment::assay(spe, "other") <-
+        SummarizedExperiment::assay(spe) + 1
     fp <- function(x, assay = "counts", args = list(), seed = 1) {
         tweedspot_spanorm_fingerprint(x, assay, args, seed)
     }
@@ -121,7 +124,8 @@ test_that("a cached SpaNorm fit is reused only for the same data, settings and s
     S4Vectors::metadata(stale)$SpaNorm_fingerprint$seed <- 99
     fp_cached <- S4Vectors::metadata(cached)$SpaNorm_fingerprint
     expect_identical(fp_cached, fp(cached))
-    expect_false(identical(S4Vectors::metadata(stale)$SpaNorm_fingerprint, fp(stale)))
+    expect_false(
+        identical(S4Vectors::metadata(stale)$SpaNorm_fingerprint, fp(stale)))
 })
 
 test_that("the seed makes runs reproducible and restores the caller's RNG", {

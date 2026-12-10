@@ -1,4 +1,5 @@
-#' TweedSpot: Self-Adaptive Spatial Tweedie Models for Spatially Variable Gene Detection
+#' TweedSpot: Self-Adaptive Spatial Tweedie Models for Spatially Variable Gene
+#' Detection
 #'
 #' TweedSpot provides spatially variable gene detection for spatial omics data
 #' using Tweedie generalized additive models with spatial smoothing.

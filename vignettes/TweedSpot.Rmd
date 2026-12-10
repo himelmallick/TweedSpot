@@ -157,11 +157,11 @@ Fixed values are also supported:
 | `tweedie_p` | Family used internally | Interpretation |
 | --- | --- | --- |
 | `NULL` | `mgcv::tw()` | Estimated Tweedie index |
-| `0` | `stats::gaussian()` | Gaussian model for continuous approximately normal outcomes |
+| `0` | `stats::gaussian()` | Gaussian model for continuous, normal-like data |
 | `1` | `stats::poisson()` | Poisson count model |
 | `1 < p < 2` | `mgcv::Tweedie(p = p)` | Compound Poisson-Gamma Tweedie model |
 | `2` | `mgcv::Tweedie(p = 2)` | Gamma boundary case |
-| `3` | `stats::inverse.gaussian()` | Inverse Gaussian model for strictly positive outcomes |
+| `3` | `stats::inverse.gaussian()` | Inverse Gaussian, strictly positive data |
 
 Values between `0` and `1`, values between `2` and `3`, negative values, and
 values greater than `3` are not supported. The inverse Gaussian case requires
@@ -224,9 +224,9 @@ p-value (ties broken by the test statistic):
 | Column | Meaning |
 |---|---|
 | `feature` | Row name of the feature |
-| `feature_name` | Readable name from `rowData()`, when it differs from the row name |
+| `feature_name` | Readable name from `rowData()`, if not the row name |
 | `stat` | Test statistic of the spatial smooth |
-| `pval`, `padj` | Raw and adjusted p-value (`padj_method`, Benjamini-Yekutieli by default) |
+| `pval`, `padj` | Raw and adjusted p-value (default `padj_method = "BY"`) |
 | `edf` | Effective degrees of freedom of the smooth (pattern complexity) |
 | `dev_expl` | Deviance explained by the model |
 | `p`, `family` | Fitted Tweedie variance power and family |
@@ -285,7 +285,8 @@ spe_hpc <- filter_features(
     group = "celltype",
     smooth_k = 20
 )
-top_genes <- order(MatrixGenerics::rowSums(counts(spe_hpc)), decreasing = TRUE)[1:25]
+gene_order <- order(MatrixGenerics::rowSums(counts(spe_hpc)), decreasing = TRUE)
+top_genes <- head(gene_order, 25)
 spe_hpc <- spe_hpc[top_genes, ]
 
 table(spe_hpc$celltype)
@@ -363,7 +364,9 @@ is created if needed. The default size, 7.2 inches wide, is a two-column journal
 width.
 
 ```{r save-plots, eval=FALSE}
-plot_feature(spe_res, top_feature, output_dir = "figures", formats = c("pdf", "png"))
+plot_feature(spe_res, top_feature,
+    output_dir = "figures", formats = c("pdf", "png")
+)
 plot_top_features(spe_res, n_top = 9, output_dir = "figures")
 ```
 

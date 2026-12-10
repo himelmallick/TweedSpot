@@ -34,10 +34,10 @@ A \code{data.frame}. Without \code{group}, one row per feature with columns
 \code{stat} (test statistic of the spatial smooth), \code{pval}, \code{padj}, \code{edf}
 (effective degrees of freedom of the smooth), \code{dev_expl} (deviance
 explained), and, when available, \code{p} (Tweedie variance power) and
-\code{family}. With \code{group}, one row per feature and group with columns \code{feature}, \code{group}, \code{n_locations}, \code{n_detected},
-\code{tested}, \code{reason} (why a pair was not tested), \code{stat}, \code{pval}, \code{padj},
-\code{padj_feature} (stage-wise screening p-value), \code{edf}, \code{dev_expl}, \code{p}, and
-\code{family}.
+\code{family}. With \code{group}, one row per feature and group with columns
+\code{feature}, \code{group}, \code{n_locations}, \code{n_detected}, \code{tested}, \code{reason} (why a
+pair was not tested), \code{stat}, \code{pval}, \code{padj}, \code{padj_feature} (stage-wise
+screening p-value), \code{edf}, \code{dev_expl}, \code{p}, and \code{family}.
 }
 \description{
 \code{get_tweedspot_results()} pulls the TweedSpot result columns from
@@ -48,18 +48,20 @@ counts <- matrix(c(1, 2, 3, 4, 2, 2), nrow = 2, byrow = TRUE)
 rownames(counts) <- c("gene1", "gene2")
 colnames(counts) <- paste0("spot", seq_len(ncol(counts)))
 spe <- SpatialExperiment::SpatialExperiment(
-  assays = list(counts = counts),
-  rowData = S4Vectors::DataFrame(
-    gene_id = rownames(counts),
-    gene_name = rownames(counts),
-    tweedspot_stat = c(4, 2),
-    tweedspot_pval = c(0.01, 0.05),
-    tweedspot_padj = c(0.02, 0.05),
-    tweedspot_edf = c(2, 2),
-    tweedspot_dev_expl = c(0.3, 0.1)
-  ),
-  colData = S4Vectors::DataFrame(sample_id = rep("sample1", ncol(counts))),
-  spatialCoords = cbind(x = seq_len(ncol(counts)), y = seq_len(ncol(counts)))
+    assays = list(counts = counts),
+    rowData = S4Vectors::DataFrame(
+        gene_id = rownames(counts),
+        gene_name = rownames(counts),
+        tweedspot_stat = c(4, 2),
+        tweedspot_pval = c(0.01, 0.05),
+        tweedspot_padj = c(0.02, 0.05),
+        tweedspot_edf = c(2, 2),
+        tweedspot_dev_expl = c(0.3, 0.1)
+    ),
+    colData = S4Vectors::DataFrame(sample_id = rep("sample1", ncol(counts))),
+    spatialCoords = cbind(
+        x = seq_len(ncol(counts)), y = seq_len(ncol(counts))
+    )
 )
 get_tweedspot_results(spe)
 }
