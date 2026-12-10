@@ -184,27 +184,27 @@
 #'
 #' @examples
 #' counts <- matrix(
-#'   c(0, 1, 2, 3, 4, 5, 5, 4, 5, 4, 3, 2),
-#'   nrow = 2,
-#'   byrow = TRUE
+#'     c(0, 1, 2, 3, 4, 5, 5, 4, 5, 4, 3, 2),
+#'     nrow = 2,
+#'     byrow = TRUE
 #' )
 #' rownames(counts) <- c("gene1", "gene2")
 #' colnames(counts) <- paste0("spot", seq_len(ncol(counts)))
 #' spe <- SpatialExperiment::SpatialExperiment(
-#'   assays = list(counts = counts),
-#'   rowData = S4Vectors::DataFrame(
-#'     gene_id = rownames(counts),
-#'     gene_name = rownames(counts)
-#'   ),
-#'   colData = S4Vectors::DataFrame(batch = rep(c("A", "B"), length.out = ncol(counts))),
-#'   spatialCoords = cbind(x = seq_len(ncol(counts)), y = seq_len(ncol(counts)))
+#'     assays = list(counts = counts),
+#'     rowData = S4Vectors::DataFrame(
+#'         gene_id = rownames(counts),
+#'         gene_name = rownames(counts)
+#'     ),
+#'     colData = S4Vectors::DataFrame(batch = rep(c("A", "B"), length.out = ncol(counts))),
+#'     spatialCoords = cbind(x = seq_len(ncol(counts)), y = seq_len(ncol(counts)))
 #' )
 #' spe <- tweedspot(
-#'   spe,
-#'   family = "poisson",
-#'   smooth_k = 4,
-#'   size_factor_method = "library_size",
-#'   BPPARAM = BiocParallel::SerialParam()
+#'     spe,
+#'     family = "poisson",
+#'     smooth_k = 4,
+#'     size_factor_method = "library_size",
+#'     BPPARAM = BiocParallel::SerialParam()
 #' )
 #' SummarizedExperiment::rowData(spe)[, c("tweedspot_stat", "tweedspot_pval")]
 #' @export
@@ -231,119 +231,124 @@ tweedspot <- function(input,
                       seed = NULL,
                       BPPARAM = BiocParallel::bpparam(),
                       verbose = TRUE) {
+    size_factor_method <- match.arg(size_factor_method)
+    spanorm_output <- match.arg(spanorm_output)
+    p_criterion <- match.arg(p_criterion)
+    group_adjust <- match.arg(group_adjust)
+    stopifnot(methods::is(input, "SpatialExperiment"))
+    tweedspot_check_flag(verbose, "verbose")
+    tweedspot_check_scalar(min_group_size, "min_group_size", min_value = 1)
+    tweedspot_check_scalar(alpha, "alpha", min_value = 0, max_value = 1)
+    tweedspot_local_seed(seed)
+    labels <- if (is.null(group)) NULL else tweedspot_group_labels(input, group)
+    # Start from a clean object so results from an earlier run (ordinary or
+    # group-specific) can never be mixed with this run's results.
+    input <- tweedspot_clear_results(input, verbose = verbose)
 
-  size_factor_method <- match.arg(size_factor_method)
-  spanorm_output <- match.arg(spanorm_output)
-  p_criterion <- match.arg(p_criterion)
-  group_adjust <- match.arg(group_adjust)
-  stopifnot(methods::is(input, "SpatialExperiment"))
-  tweedspot_check_flag(verbose, "verbose")
-  tweedspot_check_scalar(min_group_size, "min_group_size", min_value = 1)
-  tweedspot_check_scalar(alpha, "alpha", min_value = 0, max_value = 1)
-  tweedspot_local_seed(seed)
-  labels <- if (is.null(group)) NULL else tweedspot_group_labels(input, group)
-  # Start from a clean object so results from an earlier run (ordinary or
-  # group-specific) can never be mixed with this run's results.
-  input <- tweedspot_clear_results(input, verbose = verbose)
-
-  family_arg <- family
-  fit_input <- tweedspot_prepare_input(
-    input = input,
-    assay_name = assay_name,
-    covariates = covariates,
-    size_factor_method = size_factor_method,
-    spanorm_args = spanorm_args,
-    spanorm_output = spanorm_output,
-    verbose = verbose,
-    seed = seed
-  )
-  family <- tweedspot_resolve_family(
-    family = family,
-    tweedie_p = tweedie_p,
-    Y = fit_input$Y
-  )
-  tweedspot_message_start(
-    verbose = verbose,
-    Y = fit_input$Y,
-    BPPARAM = BPPARAM
-  )
-  if (is.null(labels)) {
-    res <- tweedspot_agnostic(
-      fit_input$Y,
-      fit_input$coords,
-      fit_input$libsz,
-      fit_input$covariates,
-      two_part,
-      family,
-      fit_method,
-      use_bam,
-      bam_discrete,
-      bam_nthreads,
-      smooth_k,
-      BPPARAM,
-      p_criterion = p_criterion
+    family_arg <- family
+    fit_input <- tweedspot_prepare_input(
+        input = input,
+        assay_name = assay_name,
+        covariates = covariates,
+        size_factor_method = size_factor_method,
+        spanorm_args = spanorm_args,
+        spanorm_output = spanorm_output,
+        verbose = verbose,
+        seed = seed
     )
-    input <- tweedspot_store_results(input, res, padj_method = padj_method)
-    n_fitted <- sum(!is.na(res$pval))
-  } else {
-    if (verbose && anyNA(labels)) {
-      message(sum(is.na(labels)), " location(s) with a missing `", group,
-              "` label are not tested.")
-    }
-    res <- tweedspot_group_fit(
-      fit_input = fit_input,
-      labels = labels,
-      min_group_size = min_group_size,
-      two_part = two_part,
-      family = family,
-      fit_method = fit_method,
-      use_bam = use_bam,
-      bam_discrete = bam_discrete,
-      bam_nthreads = bam_nthreads,
-      smooth_k = smooth_k,
-      BPPARAM = BPPARAM,
-      p_criterion = p_criterion,
-      verbose = verbose
+    family <- tweedspot_resolve_family(
+        family = family,
+        tweedie_p = tweedie_p,
+        Y = fit_input$Y
     )
-    if (!any(res$tested)) {
-      stop("No feature could be tested in any group. Check `min_group_size`, ",
-           "`smooth_k`, and filtering thresholds.")
+    tweedspot_message_start(
+        verbose = verbose,
+        Y = fit_input$Y,
+        BPPARAM = BPPARAM
+    )
+    if (is.null(labels)) {
+        res <- tweedspot_agnostic(
+            fit_input$Y,
+            fit_input$coords,
+            fit_input$libsz,
+            fit_input$covariates,
+            two_part,
+            family,
+            fit_method,
+            use_bam,
+            bam_discrete,
+            bam_nthreads,
+            smooth_k,
+            BPPARAM,
+            p_criterion = p_criterion
+        )
+        input <- tweedspot_store_results(input, res, padj_method = padj_method)
+        n_fitted <- sum(!is.na(res$pval))
+    } else {
+        if (verbose && anyNA(labels)) {
+            message(
+                sum(is.na(labels)), " location(s) with a missing `", group,
+                "` label are not tested."
+            )
+        }
+        res <- tweedspot_group_fit(
+            fit_input = fit_input,
+            labels = labels,
+            min_group_size = min_group_size,
+            two_part = two_part,
+            family = family,
+            fit_method = fit_method,
+            use_bam = use_bam,
+            bam_discrete = bam_discrete,
+            bam_nthreads = bam_nthreads,
+            smooth_k = smooth_k,
+            BPPARAM = BPPARAM,
+            p_criterion = p_criterion,
+            verbose = verbose
+        )
+        if (!any(res$tested)) {
+            stop(
+                "No feature could be tested in any group. Check `min_group_size`, ",
+                "`smooth_k`, and filtering thresholds."
+            )
+        }
+        res <- tweedspot_group_adjust(res, group_adjust, padj_method, alpha)
+        input <- tweedspot_store_group_results(input, res, group, group_adjust, alpha)
+        n_fitted <- sum(res$tested)
     }
-    res <- tweedspot_group_adjust(res, group_adjust, padj_method, alpha)
-    input <- tweedspot_store_group_results(input, res, group, group_adjust, alpha)
-    n_fitted <- sum(res$tested)
-  }
-  if (!is.null(fit_input$spanorm_fit)) {
-    S4Vectors::metadata(input)$SpaNorm <- fit_input$spanorm_fit
-    S4Vectors::metadata(input)$SpaNorm_fingerprint <- fit_input$spanorm_fingerprint
-  }
-  # Record the model settings so plot_feature() and plot_top_features() can
-  # refit each feature exactly as it was tested.
-  S4Vectors::metadata(input)$tweedspot <- list(
-    assay_name = assay_name,
-    covariates = covariates,
-    family = family_arg,
-    tweedie_p = tweedie_p,
-    p_criterion = p_criterion,
-    fit_method = fit_method,
-    use_bam = use_bam,
-    bam_discrete = bam_discrete,
-    smooth_k = smooth_k,
-    size_factor_method = size_factor_method,
-    spanorm_output = spanorm_output,
-    spanorm_args = spanorm_args,
-    two_part = two_part,
-    group = group,
-    min_group_size = min_group_size,
-    group_adjust = group_adjust,
-    seed = seed,
-    size_factors = if (is.matrix(fit_input$libsz)) NULL else fit_input$libsz,
-    features = rownames(input),
-    locations = colnames(input)
-  )
-  if (verbose) {
-    message("Completed TweedSpot fits for ", n_fitted,
-            if (is.null(labels)) " feature(s)." else " feature-group pair(s).")
-  }
-  input
+    if (!is.null(fit_input$spanorm_fit)) {
+        S4Vectors::metadata(input)$SpaNorm <- fit_input$spanorm_fit
+        S4Vectors::metadata(input)$SpaNorm_fingerprint <- fit_input$spanorm_fingerprint
+    }
+    # Record the model settings so plot_feature() and plot_top_features() can
+    # refit each feature exactly as it was tested.
+    S4Vectors::metadata(input)$tweedspot <- list(
+        assay_name = assay_name,
+        covariates = covariates,
+        family = family_arg,
+        tweedie_p = tweedie_p,
+        p_criterion = p_criterion,
+        fit_method = fit_method,
+        use_bam = use_bam,
+        bam_discrete = bam_discrete,
+        smooth_k = smooth_k,
+        size_factor_method = size_factor_method,
+        spanorm_output = spanorm_output,
+        spanorm_args = spanorm_args,
+        two_part = two_part,
+        group = group,
+        min_group_size = min_group_size,
+        group_adjust = group_adjust,
+        seed = seed,
+        size_factors = if (is.matrix(fit_input$libsz)) NULL else fit_input$libsz,
+        features = rownames(input),
+        locations = colnames(input)
+    )
+    if (verbose) {
+        message(
+            "Completed TweedSpot fits for ", n_fitted,
+            if (is.null(labels)) " feature(s)." else " feature-group pair(s)."
+        )
+    }
+    input
 }
