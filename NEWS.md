@@ -1,5 +1,52 @@
 # TweedSpot NEWS
 
+## TweedSpot 0.99.4
+
+Changes in response to the Bioconductor review.
+
+### Bug fixes
+
+- `tweedspot()` no longer reports negative p-values. `mgcv` can return a
+  slightly negative p-value for the spatial smooth when the true p-value is
+  tiny, which also made the adjusted p-value negative. P-values are now
+  clamped to [0, 1]; no other result changes.
+- `tweedspot()` with `size_factor_method = "scran"` no longer triggers the
+  `Matrix` deprecation warning `as(<dgTMatrix>, "dgCMatrix")` when counts are
+  stored in triplet sparse format (as in
+  `STexampleData::Visium_humanDLPFC()`). The counts are passed to
+  `scran::computeSumFactors()` in compressed-column format instead; size
+  factors are unchanged and the input object keeps its original storage.
+
+### Changes
+
+- `filter_features()` is split into internal helpers for named exclusions,
+  location QC, feature QC, summary, reporting, and output. Results are
+  unchanged.
+- Code restyled to 4-space indentation and lines of at most 80 characters.
+- The package help page (`?TweedSpot`) now describes the full workflow and
+  links to the vignette.
+- `URL` and `BugReports` point to <https://github.com/himelmallick/TweedSpot>;
+  added `BiocType: Software` and removed the `RiboSeq` biocView.
+- Removed `.DS_Store` from the repository.
+
+### Documentation
+
+- The vignette has a new Introduction comparing TweedSpot with SpatialDE,
+  nnSVG, SPARK-X, HEARTSVG, and Moran's I, a separate Installation section,
+  and a References section.
+- The main vignette example now runs the recommended defaults (estimated
+  Tweedie power and `scran` size factors), and the alternative `tweedie_p`
+  settings are evaluated instead of shown in disabled code chunks.
+- New vignette section on building a `SpatialExperiment` from your own counts
+  and coordinates.
+- README and vignette show Bioconductor installation only.
+
+### Tests
+
+- New tests for the p-value clamp, the triplet sparse count warning, results
+  without row names, untested groups, and saving group-specific plots. All
+  lines of the exported functions are now covered.
+
 ## TweedSpot 0.99.3
 
 ### Bug fixes
