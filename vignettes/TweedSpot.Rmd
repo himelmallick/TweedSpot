@@ -373,15 +373,15 @@ plot_top_features(spe_res, n_top = 9, output_dir = "figures")
 # Notes
 
 - Covariates are specified from `colData(input)` using a one-sided formula such
-  as `~ batch + age + sex`.
+    as `~ batch + age + sex`.
 - If `colData(input)$sizeFactor` is present, TweedSpot uses it as the library
-  size adjustment. Otherwise, `size_factor_method = "scran"` estimates size
-  factors with `scran::computeSumFactors()`. Users can set
-  `size_factor_method = "library_size"` for total-count scaling.
+    size adjustment. Otherwise, `size_factor_method = "scran"` estimates size
+    factors with `scran::computeSumFactors()`. Users can set
+    `size_factor_method = "library_size"` for total-count scaling.
 - `filter_features()` can optionally report how many features and locations
-  were retained and how many were removed by each criterion.
+    were retained and how many were removed by each criterion.
 - `tweedspot()` can print lightweight progress messages through
-  `verbose = TRUE`.
+    `verbose = TRUE`.
 
 # Session information
 
