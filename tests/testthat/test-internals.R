@@ -328,3 +328,20 @@ test_that("single-gene fitting helper and agnostic engine cover major branches",
         "positive and finite"
     )
 })
+
+test_that("p-values read from mgcv are clamped to [0, 1]", {
+    s_table <- function(p) {
+        matrix(c(8.9, 9, 12.3, p),
+            nrow = 1,
+            dimnames = list("s(x,y)", c("edf", "Ref.df", "Chi.sq", "p-value"))
+        )
+    }
+    # Value seen from mgcv for a Poisson fit with a strong spatial signal.
+    expect_identical(
+        TweedSpot:::tweedspot_table_pvalue(s_table(-4.27699e-06)), 0
+    )
+    expect_identical(TweedSpot:::tweedspot_table_pvalue(s_table(1 + 1e-12)), 1)
+    expect_identical(TweedSpot:::tweedspot_table_pvalue(s_table(0.03)), 0.03)
+    expect_identical(TweedSpot:::tweedspot_table_pvalue(s_table(0)), 0)
+    expect_true(is.na(TweedSpot:::tweedspot_table_pvalue(s_table(NA_real_))))
+})

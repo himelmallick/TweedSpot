@@ -1038,17 +1038,24 @@ tweedspot_smooth_summary <- function(
             error = function(e) NULL
         )
         if (!is.null(f1)) {
-            plog <- summary(f1)$s.table[1, "p-value"]
+            plog <- tweedspot_table_pvalue(summary(f1)$s.table)
         }
     }
     c(
         stat = s[1, 3],
-        pval = s[1, "p-value"],
+        pval = tweedspot_table_pvalue(s),
         plogit = plog,
         edf = s[1, 1],
         dev_expl = model_summary$dev.expl,
         p = tweedspot_family_power(fit)
     )
+}
+
+# p-value of the spatial smooth from an mgcv `s.table`. mgcv's approximation
+# can return values slightly outside [0, 1] (for example -4e-06) when the true
+# p-value is tiny, so they are clamped to the valid range; NA stays NA.
+tweedspot_table_pvalue <- function(s_table) {
+    pmin(pmax(unname(s_table[1, "p-value"]), 0), 1)
 }
 
 tweedspot_empty_row <- function() {
