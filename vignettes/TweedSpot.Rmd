@@ -19,42 +19,99 @@ knitr::opts_chunk$set(
 )
 ```
 
-# Overview
+# Introduction
 
-TweedSpot detects spatially variable genes (SVGs) in spatial transcriptomics
-data using Tweedie generalized additive models (GAMs) with a spatial smooth.
-The package currently focuses on an agnostic SVG workflow built around the
-`SpatialExperiment` container.
+`TweedSpot` detects spatially variable genes (SVGs), genes whose expression
+changes across a tissue section rather than varying randomly between
+locations. For each gene it fits a generalized additive model (GAM) with a
+smooth spatial surface `s(x, y)`, a size-factor offset, and a Tweedie family
+whose variance structure is learned from that gene's own data. The method is
+designed for spatial transcriptomics, from spot-based platforms such as Visium
+to single-cell-resolution platforms.
 
-TweedSpot is intended to be useful to the broader spatial transcriptomics
-community, especially for analysts who want a method that models count data
-directly, adapts to heterogeneous mean-variance relationships, and plugs into
-standard downstream workflows for ranking, visualization, and interpretation of
-spatially variable genes. We are submitting the package to Bioconductor
-because we think it can serve as a broadly accessible, reproducible tool for
-community use and comparison across spatial datasets and analysis pipelines.
+The package uses Bioconductor containers as the primary interface. Data are
+supplied as a `SpatialExperiment`, so counts, spatial coordinates, and
+location metadata (for example cell types or tissue domains) stay together.
+`filter_features()` and `tweedspot()` both return a `SpatialExperiment`, with
+results in `rowData()` and settings in `metadata()`. Sparse and `DelayedArray`
+assays are kept in their original storage, and genes are fitted in parallel
+with `BiocParallel`.
 
-Once available on Bioconductor, the release version can be installed with:
+This vignette demonstrates a standard workflow:
 
-```{r eval = FALSE}
-install.packages("BiocManager")
+- filtering low-information genes and low-quality locations with
+    `filter_features()`,
+- fitting one spatial Tweedie GAM per gene with `tweedspot()`,
+- extracting and ranking results with `get_tweedspot_results()` and
+    `top_spatial_genes()`,
+- testing for SVGs within cell types with `tweedspot(group = ...)`,
+- visualizing observed and fitted spatial patterns with `plot_feature()` and
+    `plot_top_features()`.
+
+## Motivation
+
+Spatial gene expression varies in its statistical properties from gene to
+gene: some genes behave like Poisson counts, others are strongly overdispersed
+or dominated by zeros, and the balance changes with platform, resolution, and
+sequencing depth. Existing SVG methods handle this in one of two ways.
+
+Model-based methods apply one noise model to every gene. `SpatialDE`
+(Svensson et al. 2018; Python, with the Bioconductor wrapper `spatialDE`) uses
+Gaussian-process regression on normalized, variance-stabilized expression and
+splits each gene's variance into spatial and non-spatial parts. `nnSVG`
+(Weber et al. 2023; Bioconductor) fits nearest-neighbor Gaussian processes to
+log-normalized counts in a `SpatialExperiment`, with gene-specific length
+scales.
+
+Non-parametric methods avoid a distributional model altogether. `SPARK-X`
+(Zhu et al. 2021) tests for dependence between expression and spatial
+coordinates using a set of spatial kernels. `HEARTSVG` (Yuan et al. 2024)
+first identifies genes without spatial structure by testing serial
+autocorrelation in marginal expression, then infers SVGs from the rest.
+Moran's I (Moran 1950), available through `Voyager` (Bioconductor) and
+`spdep` (CRAN), measures spatial autocorrelation over a neighbor graph. These
+methods are fast and scale to very large datasets. However, they return a test
+statistic or p-value rather than a fitted spatial pattern, and they cannot
+adjust for covariates within the test.
+
+`TweedSpot` brings feature-specific modeling to SVG detection. The Tweedie
+index `p` spans the Gaussian (`p = 0`), Poisson (`p = 1`), compound
+Poisson-gamma (`1 < p < 2`), gamma (`p = 2`), and inverse Gaussian (`p = 3`)
+distributions. By default (`tweedie_p = NULL`), `TweedSpot` estimates `p`
+between 1 and 2 separately for each gene within the model fit. With
+`tweedie_p = "auto"`, it fits each gene under several candidate variance
+functions (Gaussian, Tweedie with estimated `p`, and, for strictly positive
+genes, gamma and inverse Gaussian) and keeps the one with the smallest BIC or
+AIC. Either way, every gene is modeled with a mean-variance relationship
+learned from its own data. Because the model is a GAM fitted to raw counts,
+`TweedSpot` also:
+
+- returns a fitted spatial surface, effective degrees of freedom, and deviance
+    explained for each gene, in addition to a p-value;
+- adjusts for covariates such as batch inside the same model;
+- offers a two-part (hurdle) model for very sparse genes, combining the
+    presence and abundance tests with the Cauchy combination test;
+- tests for SVGs within cell types or domains, with stage-wise
+    multiple-testing control.
+
+`TweedSpot` is a good choice when genes differ widely in dispersion or
+sparsity, when covariates or cell-type-specific questions matter, or when an
+interpretable fitted pattern per gene is useful. Because it fits one model per
+gene, a non-parametric method such as `SPARK-X` or `HEARTSVG` is faster for a
+first screen of millions of locations. Model adequacy and study design
+determine the validity and power of the resulting tests; the examples below
+demonstrate the workflow rather than benchmark comparative performance.
+
+# Installation
+
+`TweedSpot` can be installed from Bioconductor with:
+
+```{r install, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
 BiocManager::install("TweedSpot")
 ```
-
-The current development version can be installed from GitHub with:
-
-```{r eval = FALSE}
-install.packages("remotes")
-remotes::install_github("himelmallick/TweedSpot", dependencies = TRUE)
-```
-
-This vignette covers a standard workflow:
-
-1. load a `SpatialExperiment`
-2. prefilter low-information genes
-3. fit TweedSpot
-4. extract and rank gene-level results
-5. visualize observed and fitted spatial patterns
 
 # Load packages
 
@@ -382,6 +439,26 @@ plot_top_features(spe_res, n_top = 9, output_dir = "figures")
     were retained and how many were removed by each criterion.
 - `tweedspot()` can print lightweight progress messages through
     `verbose = TRUE`.
+
+# References
+
+- Moran PAP (1950). Notes on continuous stochastic phenomena. *Biometrika*,
+    37(1/2), 17-23. doi:10.2307/2332142
+- Svensson V, Teichmann SA, Stegle O (2018). SpatialDE: identification of
+    spatially variable genes. *Nature Methods*, 15, 343-346.
+    doi:10.1038/nmeth.4636
+- Weber LM, Saha A, Datta A, Hansen KD, Hicks SC (2023). nnSVG for the
+    scalable identification of spatially variable genes using nearest-neighbor
+    Gaussian processes. *Nature Communications*, 14, 4059.
+    doi:10.1038/s41467-023-39748-z
+- Yuan X, Ma Y, Gao R, et al. (2024). HEARTSVG: a fast and accurate method for
+    identifying spatially variable genes in large-scale spatial
+    transcriptomics. *Nature Communications*, 15, 5700.
+    doi:10.1038/s41467-024-49846-1
+- Zhu J, Sun S, Zhou X (2021). SPARK-X: non-parametric modeling enables
+    scalable and robust detection of spatial expression patterns for large
+    spatial transcriptomic studies. *Genome Biology*, 22, 184.
+    doi:10.1186/s13059-021-02404-0
 
 # Session information
 
