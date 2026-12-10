@@ -115,7 +115,7 @@ BiocManager::install("TweedSpot")
 
 # Load packages
 
-```{r libraries}
+```{r libraries, message = FALSE}
 library(TweedSpot)
 library(SpatialExperiment)
 library(SummarizedExperiment)
@@ -125,15 +125,28 @@ library(BiocParallel)
 
 # Load example data
 
-We use the `Visium_humanDLPFC()` example dataset from `STexampleData`. To keep
-the vignette lightweight, we restrict the analysis to in-tissue spots and a
-small subset of genes.
+We use the `Visium_humanDLPFC()` example dataset from `STexampleData`, a 10x
+Visium section of human dorsolateral prefrontal cortex, and keep the spots that
+lie over tissue.
 
 ```{r load-data}
 spe <- Visium_humanDLPFC()
 spe <- spe[, colData(spe)$in_tissue == 1]
-spe <- spe[seq_len(min(250, nrow(spe))), ]
 spe
+```
+
+By default `tweedspot()` uses `scran` size factors
+(`size_factor_method = "scran"`). Size factors should be estimated from all
+genes, and this example later keeps only a few genes, so we compute them now
+with `scran::computeSumFactors()`. They are stored in `colData(spe)$sizeFactor`,
+which `tweedspot()` uses as given. `STexampleData` stores the counts in the
+triplet sparse format, so we first convert them to the compressed column
+format that `scran` and most Bioconductor tools expect.
+
+```{r size-factors}
+counts(spe) <- as(counts(spe), "CsparseMatrix")
+spe <- scran::computeSumFactors(spe)
+summary(spe$sizeFactor)
 ```
 
 # Prefilter features
@@ -164,6 +177,7 @@ spe <- TweedSpot::filter_features(
     min_pct_locations = 5,
     min_locations = 3,
     min_mean = 0.05,
+    smooth_k = 10,
     drop_empty_locations = TRUE,
     report = TRUE
 )
@@ -171,29 +185,34 @@ spe <- TweedSpot::filter_features(
 spe
 ```
 
+To keep the vignette fast, we fit a small set of genes: six genes with known
+spatial patterns in this tissue (also used in the `nnSVG` vignette) and 24
+randomly chosen genes that passed filtering.
+
+```{r select-genes}
+markers <- c("MOBP", "PCP4", "SNAP25", "HBB", "IGKC", "NPY")
+is_marker <- rowData(spe)$gene_name %in% markers
+set.seed(1)
+others <- sample(which(!is_marker), 24)
+spe <- spe[sort(c(which(is_marker), others)), ]
+table(marker = rowData(spe)$gene_name %in% markers)
+```
+
 # Fit TweedSpot
 
-We now fit TweedSpot on the filtered dataset. For this example object,
-`sample_id` is constant across all retained spots, so we do not include it as a
-covariate. To keep the vignette fast and robust across build machines, this
-runnable example uses the Poisson mapping (`tweedie_p = 1`), total-count
-library-size offsets, serial execution, and a small `smooth_k`. Estimated
-Tweedie fits with `tweedie_p = NULL` and SCRAN size factors are shown below as
-recommended analysis options for full datasets.
+We now fit TweedSpot with its recommended defaults: the Tweedie index `p` is
+estimated for each gene (`tweedie_p = NULL`), and the size factors computed
+above enter each model as an offset. `smooth_k = 10` matches the value given
+to `filter_features()`. In this dataset `sample_id` is constant across spots,
+so no covariate is needed. We run serially here; on your own data,
+`BPPARAM = BiocParallel::bpparam()` fits genes in parallel.
 
 ```{r run-tweedspot}
 bp <- SerialParam()
 
 spe_res <- tweedspot(
     input = spe,
-    assay_name = "counts",
-    two_part = FALSE,
-    tweedie_p = 1,
-    fit_method = "REML",
-    use_bam = FALSE,
-    bam_discrete = TRUE,
-    size_factor_method = "library_size",
-    smooth_k = 5,
+    smooth_k = 10,
     BPPARAM = bp,
     verbose = TRUE
 )
@@ -225,53 +244,39 @@ values greater than `3` are not supported. The inverse Gaussian case requires
 strictly positive responses, so it should not be used on raw count assays that
 contain zeros.
 
-For example, users can fit a fixed Tweedie index:
+Other settings use the same argument. Below we refit the genes ranked 10 to
+14, which are closer to the significance threshold than the top hits, with a
+fixed Tweedie index (`p = 1.5`), the Poisson model (`p = 1`), the Gaussian
+model (`p = 0`), and automatic selection by BIC (`tweedie_p = "auto"`), and
+compare their p-values with the default fit. Because the Poisson model allows
+no overdispersion, it usually gives smaller p-values than models that estimate
+the dispersion.
 
-```{r fixed-tweedie-p, eval = FALSE}
-spe_res_fixed <- tweedspot(
-    input = spe,
-    assay_name = "counts",
-    tweedie_p = 1.5,
-    use_bam = TRUE,
-    bam_discrete = TRUE,
-    smooth_k = 10
+```{r alternate-index-settings}
+genes <- top_spatial_genes(spe_res, n = 14)$feature[seq(10, 14)]
+spe_top <- spe[genes, ]
+settings <- list(fixed_1.5 = 1.5, poisson = 1, gaussian = 0, auto = "auto")
+pvals <- vapply(settings, function(p) {
+    fit <- tweedspot(spe_top,
+        tweedie_p = p, smooth_k = 10, BPPARAM = bp,
+        verbose = FALSE
+    )
+    res_p <- get_tweedspot_results(fit, sort_by = "none")
+    res_p$pval[match(genes, res_p$feature)]
+}, numeric(length(genes)))
+res_default <- get_tweedspot_results(spe_res, sort_by = "none")
+data.frame(
+    feature = genes,
+    default = res_default$pval[match(genes, res_default$feature)],
+    pvals
 )
 ```
 
-Or use the Poisson and Gaussian mappings when those assumptions are desired:
-
-```{r alternate-index-settings, eval = FALSE}
-spe_res_poisson <- tweedspot(
-    input = spe,
-    assay_name = "counts",
-    tweedie_p = 1
-)
-
-spe_res_gaussian <- tweedspot(
-    input = spe,
-    assay_name = "counts",
-    tweedie_p = 0
-)
-```
+For large datasets, `use_bam = TRUE` (with `bam_discrete = TRUE`) fits each
+gene with `mgcv::bam()`, which is much faster than the default `mgcv::gam()`.
 
 The `family` argument remains available for users who want to pass an `mgcv`
 family directly, but `tweedie_p` takes precedence when both are supplied.
-
-For a full analysis, users may prefer the adaptive Tweedie model with SCRAN size
-factors:
-
-```{r adaptive-tweedie-scran, eval = FALSE}
-spe_res <- tweedspot(
-    input = spe,
-    assay_name = "counts",
-    tweedie_p = NULL,
-    use_bam = TRUE,
-    bam_discrete = TRUE,
-    size_factor_method = "scran",
-    smooth_k = 10,
-    BPPARAM = BiocParallel::bpparam()
-)
-```
 
 # Extract and rank results
 
@@ -288,12 +293,14 @@ p-value (ties broken by the test statistic):
 | `dev_expl` | Deviance explained by the model |
 | `p`, `family` | Fitted Tweedie variance power and family |
 
-The same values are stored in `rowData(spe_res)` with a `tweedspot_` prefix.
+`tweedspot()` also stores these values in `rowData(spe_res)`, in columns
+whose names start with `tweedspot_`.
 
 ```{r inspect-results}
 res <- get_tweedspot_results(spe_res)
 
 head(res)
+grep("^tweedspot_", colnames(rowData(spe_res)), value = TRUE)
 ```
 
 `top_spatial_genes()` provides a convenience wrapper for retrieving the top
@@ -323,7 +330,7 @@ cell types, 1,500 beads of each, and the 25 most highly expressed genes.
 spe_hpc <- STexampleData::SlideSeqV2_mouseHPC()
 spe_hpc <- spe_hpc[, !is.na(spe_hpc$celltype)]
 
-top_types <- names(sort(table(spe_hpc$celltype), decreasing = TRUE))[1:3]
+top_types <- head(names(sort(table(spe_hpc$celltype), decreasing = TRUE)), 3)
 set.seed(1)
 keep_beads <- unlist(lapply(top_types, function(ct) {
     idx <- which(spe_hpc$celltype == ct)
