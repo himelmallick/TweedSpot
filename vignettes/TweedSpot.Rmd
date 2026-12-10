@@ -189,11 +189,13 @@ and its constructors in more detail.
 `filter_features()` removes features with limited information before model
 fitting. Its thresholds (minimum total signal, percent and number of locations
 where the feature is detected, mean, and variance) make no assumption about the
-assay, so the same call works for genes, proteins, peaks, or metabolites. For
-intensity data, `detection_threshold` sets the value above which a feature
-counts as detected. Named features such as negative-control probes can be
-removed with `exclude` or `exclude_pattern`, and, for transcriptomics only,
-`exclude_mito` and `exclude_ribo` remove mitochondrial and ribosomal genes.
+assay. This filtering step on its own also works for proteins, peaks, or
+metabolites, although the spatial model that follows is designed for spatial
+transcriptomics. For intensity data, `detection_threshold` sets the value above
+which a feature counts as detected. Named features such as negative-control
+probes can be removed with `exclude` or `exclude_pattern`, and, for
+transcriptomics only, `exclude_mito` and `exclude_ribo` remove mitochondrial
+and ribosomal genes.
 
 Two further steps are specific to TweedSpot. First, by default
 (`model_aware = TRUE`) a feature must be detected in at least as many
