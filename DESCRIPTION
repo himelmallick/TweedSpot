@@ -55,7 +55,7 @@ biocViews:
     DifferentialExpression,
     QualityControl
 BiocType: Software
-URL: https://github.com/himelmallick/TweedSpot
+URL: https://himelmallick.github.io/TweedSpot/, https://github.com/himelmallick/TweedSpot
 BugReports: https://github.com/himelmallick/TweedSpot/issues
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)

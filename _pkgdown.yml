@@ -1,0 +1,41 @@
+url: https://himelmallick.github.io/TweedSpot/
+
+template:
+  bootstrap: 5
+  bootswatch: flatly
+  bslib:
+    primary: "#0E2A47"
+    base_font: {google: "Inter"}
+    heading_font: {google: "Inter"}
+    code_font: {google: "JetBrains Mono"}
+
+navbar:
+  bg: primary
+  type: dark
+  structure:
+    left: [intro, reference, news]
+    right: [search, github]
+
+home:
+  title: "TweedSpot: Spatially Variable Gene Detection with Tweedie Models"
+  description: >
+    Self-adaptive spatial Tweedie GAMs for finding spatially variable genes
+    in spatially resolved transcriptomics, built on SpatialExperiment.
+
+reference:
+  - title: "Workflow"
+    desc: "Filter features, then fit a spatial Tweedie GAM to each one."
+    contents:
+      - filter_features
+      - tweedspot
+  - title: "Results"
+    contents:
+      - get_tweedspot_results
+      - top_spatial_genes
+  - title: "Visualization"
+    contents:
+      - plot_feature
+      - plot_top_features
+  - title: "About the package"
+    contents:
+      - TweedSpot-package

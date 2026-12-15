@@ -1,4 +1,4 @@
-# TweedSpot
+# TweedSpot <img src="man/figures/logo.png" align="right" height="139" alt="TweedSpot logo" />
 
 **Spatially variable feature detection with Tweedie generalized additive models**
 
@@ -340,6 +340,8 @@ example on Slide-seqV2 mouse hippocampus data:
 ```r
 browseVignettes("TweedSpot")
 ```
+
+It is also on the [package website](https://himelmallick.github.io/TweedSpot/articles/TweedSpot.html).
 
 Bug reports and feature requests:
 <https://github.com/himelmallick/TweedSpot/issues>
